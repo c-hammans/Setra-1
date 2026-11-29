@@ -63,7 +63,7 @@ test("coaching, its nested pages and Settings use the intended navigation",async
   await expect(page.locator('main a[href="/friends"],main a[href="/coaching"],main a[href="/premium"]')).toHaveCount(0);
 });
 
-test("the header stays clear of the notch fade at iPhone width",async({page})=>{
+test("iPhone safe areas do not paint a blur over the header or navigation",async({page})=>{
   test.skip(process.env.SETRA_E2E_LOCAL_ONLY!=="1","Run against a preview without Supabase credentials");
   await page.setViewportSize({width:390,height:844});
   for(const [path,screen,header] of [
@@ -74,12 +74,9 @@ test("the header stays clear of the notch fade at iPhone width",async({page})=>{
     await page.goto(path);
     await page.locator(header).waitFor();
     await page.evaluate(()=>document.documentElement.style.setProperty("--setra-safe-top","54px"));
-    const fade=await page.locator(screen).evaluate(el=>{
-      const style=getComputedStyle(el,"::before");
-      return {height:parseFloat(style.height),z:style.zIndex};
-    });
-    expect(fade).toEqual({height:48,z:"0"});
-    expect((await page.locator(header).boundingBox())!.y).toBeGreaterThanOrEqual(fade.height);
+    expect(await page.locator(screen).evaluate(el=>getComputedStyle(el,"::before").content)).toBe("none");
+    expect((await page.locator(header).boundingBox())!.y).toBeGreaterThanOrEqual(54);
+    if(path==="/")expect(await page.locator(screen).evaluate(el=>getComputedStyle(el,"::after").backdropFilter)).toBe("none");
     if(path!=="/")await expect(page.getByRole("link",{name:"Back to Today",exact:true})).toHaveCount(0);
   }
 });
