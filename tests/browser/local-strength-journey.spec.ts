@@ -73,6 +73,17 @@ for(const width of [320,390,768,1280])test(`planned strength session survives ed
   await fields.first().fill("07:20");
   await fields.last().fill("08:00");
   await finish.getByRole("button",{name:/Finish partial workout/}).click();
+  const receipt=page.getByRole("dialog",{name:"Partial workout saved"});
+  await expect(receipt).toBeVisible();
+  const doneButton=receipt.getByRole("button",{name:"Done",exact:true});
+  const shareButton=receipt.getByRole("button",{name:/^Share/});
+  const [done,share]=await Promise.all([doneButton.boundingBox(),shareButton.boundingBox()]);
+  expect(done!.height).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(done!.y-share!.y)).toBeLessThan(1);
+  expect(Math.abs(done!.height-share!.height)).toBeLessThan(1);
+  expect(Math.abs(done!.width-share!.width)).toBeLessThan(1);
+  await doneButton.click();
+  await expect(receipt).toHaveCount(0);
   await expect.poll(()=>page.evaluate(()=>{
     const diary=JSON.parse(localStorage.getItem("form-strength-diary")!) as AppData;
     return {count:diary.workouts.length,time:diary.workouts[0]?.endedAt,storedExercises:diary.workouts[0]?.exercises.length,templateExercises:diary.templates[0]?.exercises.length};
