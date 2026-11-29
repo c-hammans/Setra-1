@@ -6908,7 +6908,7 @@ export default function Home() {
             <small>{label}</small>
           </button>
         ))}
-        <button type="button" aria-haspopup="dialog" aria-expanded={moreMenuOpen} onClick={() => setMoreMenuOpen(true)}>
+        <button type="button" aria-haspopup="dialog" aria-expanded={moreMenuOpen} onClick={(event) => { event.currentTarget.focus(); setMoreMenuOpen(true); }}>
           <span className="more-nav-icon" aria-hidden="true">⋯</span><small>More</small>
         </button>
       </nav>{" "}
