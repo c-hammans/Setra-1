@@ -1,6 +1,6 @@
 import type { AppData, EnduranceSession, EnduranceTemplate, Template, Workout } from "@/lib/setra/types";
 import type {AppearanceMode,TextScale} from "@/lib/setra/appearance";
-import {mergeUniqueOperations,newRecoveryOperation,nextRevision,normalizePendingChanges,rebaseAcknowledgedDescendants,selectDurablePendingLeaves} from "@/lib/data/pending-queue";
+import {mergeUniqueOperations,newRecoveryOperation,nextRevision,normalizePendingChanges,rebaseAcknowledgedDescendants,selectDurablePendingLeaves} from "./pending-queue.ts";
 
 const DIARY_KEY="form-strength-diary";
 const DRAFT_KEY="form-active-workout";
@@ -123,6 +123,42 @@ export function removePendingDiaryChange(key:string,operationId:string,userId?:s
   }catch(error){return{ok:false,updatedAt,error:error instanceof Error?error.message:"The pending change could not be removed."}}
 }
 export function backupPendingDiaryChange(change:PendingDiaryChange,userId?:string|null):LocalWriteResult{const updatedAt=new Date().toISOString();if(typeof window==="undefined")return{ok:false,updatedAt,error:"Browser storage is unavailable."};try{const key=accountKey(RECOVERY_BACKUP_KEY,userId);const existing=JSON.parse(window.localStorage.getItem(key)||"[]") as PendingDiaryChange[];const next=[change,...existing.filter(item=>item.operationId!==change.operationId)].slice(0,20);window.localStorage.setItem(key,JSON.stringify(next));return{ok:true,updatedAt}}catch(error){return{ok:false,updatedAt,error:error instanceof Error?error.message:"A recovery backup could not be stored."}}}
+
+// Keeping the cloud copy is not a write acknowledgement. A workout may have
+// several independent queued saves; retiring only one lets the others reappear.
+export function archivePendingStrengthSaves(change:Extract<PendingDiaryChange,{kind:"save_workout"}>,userId?:string|null):LocalWriteResult{
+  const updatedAt=new Date().toISOString();
+  if(typeof window==="undefined")return{ok:false,updatedAt,error:"Browser storage is unavailable."};
+  try{
+    const id=change.payload.workout.id;
+    const queued=loadAllPendingDiaryChanges(userId);
+    if(queued.some(item=>item.kind==="delete_workout"&&item.payload.clientId===id))
+      return{ok:false,updatedAt,error:"This workout also has a pending deletion. Review that change before keeping the cloud copy."};
+    const saves=queued.filter(item=>item.kind==="save_workout"&&item.key===change.key&&item.payload.workout.id===id);
+    // Preserve the end of each independent edit chain. Older saves in the
+    // same chain were already superseded by a later snapshot of that draft.
+    const superseded=new Set(saves.map(item=>item.supersedesOperationId));
+    const backups:PendingDiaryChange[]=saves.filter(item=>!superseded.has(item.operationId));
+    if(!backups.length)backups.push(change);
+    const draft=loadLocalDraftSnapshot(userId);
+    const editor=loadCompletedWorkoutEditorDraft(userId);
+    if(draft?.workout.id===id&&!saves.some(item=>item.kind==="save_workout"&&item.payload.status==="in_progress"&&item.updatedAt>=draft.updatedAt))
+      backups.push({...change,operationId:`${change.operationId}:local-draft`,updatedAt:draft.updatedAt,payload:{status:"in_progress",workout:draft.workout}});
+    if(editor?.editingWorkoutId===id&&!saves.some(item=>item.kind==="save_workout"&&item.payload.status==="completed"&&item.updatedAt>=editor.updatedAt))
+      backups.push({...change,operationId:`${change.operationId}:local-editor`,updatedAt:editor.updatedAt,payload:{status:"completed",workout:editor.workout}});
+
+    const backupKey=accountKey(RECOVERY_BACKUP_KEY,userId);
+    const existing=JSON.parse(window.localStorage.getItem(backupKey)||"[]") as PendingDiaryChange[];
+    window.localStorage.setItem(backupKey,JSON.stringify(mergeUniqueOperations(existing,backups)));
+    for(const item of saves)window.localStorage.removeItem(operationStorageKey(item.operationId,userId));
+    clearLocalDraftIfMatches(id,userId);
+    if(editor?.editingWorkoutId===id)clearCompletedWorkoutEditorDraft(userId);
+    return{ok:true,updatedAt};
+  }catch{
+    return{ok:false,updatedAt,error:"Setra couldn’t archive the device changes. Keep this page open and try again."};
+  }
+}
+
 export function loadRecoveryBackups(userId?:string|null):PendingDiaryChange[]{if(typeof window==="undefined")return[];try{return JSON.parse(window.localStorage.getItem(accountKey(RECOVERY_BACKUP_KEY,userId))||"[]") as PendingDiaryChange[]}catch{return[]}}
 export function removeRecoveryBackup(operationId:string,userId?:string|null):LocalWriteResult{const updatedAt=new Date().toISOString();if(typeof window==="undefined")return{ok:false,updatedAt,error:"Browser storage is unavailable."};try{const key=accountKey(RECOVERY_BACKUP_KEY,userId);window.localStorage.setItem(key,JSON.stringify(loadRecoveryBackups(userId).filter(item=>item.operationId!==operationId)));return{ok:true,updatedAt}}catch(error){return{ok:false,updatedAt,error:error instanceof Error?error.message:"The recovery backup could not be removed."}}}
 export function markPendingDiaryFailure(operationId:string,failure:PendingFailure,userId?:string|null){if(typeof window==="undefined")return;try{const key=operationStorageKey(operationId,userId);const raw=window.localStorage.getItem(key);if(!raw)return;window.localStorage.setItem(key,JSON.stringify({...JSON.parse(raw),failure}))}catch{/* Preserve the original operation if metadata cannot be updated. */}}

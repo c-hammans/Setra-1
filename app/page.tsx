@@ -30,6 +30,7 @@ import {
   type FeedbackCategory,
 } from "@/lib/feedback/feedback-service";
 import {
+  archivePendingStrengthSaves,
   backupPendingDiaryChange,
   canImportLegacyDiary,
   claimLegacyDiary,
@@ -1750,6 +1751,7 @@ export default function Home() {
   const [discardRecoveryId, setDiscardRecoveryId] = useState<string | null>(
     null,
   );
+  const [discardRecoveryError,setDiscardRecoveryError]=useState("");
   const [recoveryBackups, setRecoveryBackups] = useState<PendingDiaryChange[]>(
     [],
   );
@@ -3251,31 +3253,28 @@ export default function Home() {
     }
   }
   function discardSyncIssue(change: PendingDiaryChange) {
-    if (!backupPendingDiaryChange(change, user?.id).ok) {
-      setCloudMessage("A recovery backup could not be saved. Your device copy has not been removed.");
-      return;
+    setDiscardRecoveryError("");
+    let removed;
+    if(change.kind==="save_workout"){
+      removed=archivePendingStrengthSaves(change,user?.id);
+    }else{
+      if(!backupPendingDiaryChange(change,user?.id).ok){
+        setDiscardRecoveryError("A recovery backup could not be saved. Your device copy has not been removed.");
+        return;
+      }
+      removed=removePendingDiaryChange(change.key,change.operationId,user?.id);
     }
-    const removed = removePendingDiaryChange(
-      change.key,
-      change.operationId,
-      user?.id,
-    );
     if (!removed.ok) {
-      setCloudMessage(
-        "The device copy could not be removed and remains available for recovery.",
-      );
+      setDiscardRecoveryError(removed.error||"The device copy could not be removed.");
       return;
     }
     if (change.kind === "save_workout") {
-      clearLocalDraftIfMatches(change.payload.workout.id, user?.id);
       setSavedDraft((current) =>
         current?.id === change.payload.workout.id ? null : current,
       );
     }
     setRecoveryBackups(loadRecoveryBackups(user?.id));
-    setSyncIssues((current) =>
-      current.filter((item) => item.operationId !== change.operationId),
-    );
+    setSyncIssues(loadPendingDiaryChanges(user?.id).filter(item=>Boolean(item.failure)));
     setDiscardRecoveryId(null);
     setSyncRecoveryOpen(false);
     window.location.reload();
@@ -8990,7 +8989,7 @@ export default function Home() {
                         {change.kind==="save_workout"&&change.payload.status==="completed"?"Retry finished workout":"Try device copy again"}
                       </button>
                       <button
-                        onClick={() => setDiscardRecoveryId(change.operationId)}
+                        onClick={() => {setDiscardRecoveryError("");setDiscardRecoveryId(change.operationId)}}
                       >
                           Keep cloud copy
                       </button>
@@ -9006,10 +9005,13 @@ export default function Home() {
                     {discardRecoveryId === change.operationId && (
                       <div className="recovery-confirm" role="alert">
                         <p>
-                          <b>Keep the cloud copy?</b> Setra will stop retrying
-                          this device change and save it under Recovery backups.
-                          The cloud copy won’t be changed.
+                          <b>Keep the cloud copy?</b>{" "}
+                          {change.kind==="save_workout"
+                            ?"Setra will stop retrying all queued saves for this workout and keep the device versions under Recovery backups."
+                            :"Setra will stop retrying this device change and save it under Recovery backups."}
+                          {" "}The cloud copy won’t be changed.
                         </p>
+                        {discardRecoveryError&&<p role="alert">{discardRecoveryError}</p>}
                         <div>
                           <button onClick={() => setDiscardRecoveryId(null)}>
                             Keep device copy
