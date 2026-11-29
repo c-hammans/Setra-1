@@ -70,19 +70,34 @@ test("iPhone safe areas do not paint a blur over the header or navigation",async
     ["/",".app-shell",".topbar .brand"],
     ["/friends",".friends-screen",".friends-header b"],
     ["/premium",".premium-shell",".premium-topbar .premium-brand"],
+    ["/profile",".profile-screen",".profile-header b"],
+    ["/notifications",".notification-screen",".notification-header b"],
+    ["/awards",".awards-screen",".awards-header b"],
+    ["/import",".import-app",".import-header b"],
+    ["/coaching?view=client",".coaching-screen",".coaching-header"],
+    ["/coaching/programs",".coach-programs-screen",".coach-programs-header b"],
+    ["/coaching/analytics",".roster-analytics-screen",".roster-analytics-header b"],
+    ["/coaching/progress",".athlete-progress-screen",".athlete-progress-header b"],
+    ["/coaching/goals",".athlete-goals-screen",".athlete-goals-header b"],
   ]){
     await page.goto(path);
     await page.locator(header).waitFor();
     await page.evaluate(()=>document.documentElement.style.setProperty("--setra-safe-top","54px"));
     expect(await page.locator(screen).evaluate(el=>getComputedStyle(el,"::before").content)).toBe("none");
-    expect((await page.locator(header).boundingBox())!.y).toBeGreaterThanOrEqual(54);
+    const protectedContent = page.locator(header);
+    const bounds = (await protectedContent.boundingBox())!;
+    if (header.endsWith("-header")) {
+      expect(parseFloat(await protectedContent.evaluate(el => getComputedStyle(el).paddingTop))).toBeGreaterThanOrEqual(54);
+    } else {
+      expect(bounds.y).toBeGreaterThanOrEqual(54);
+    }
     if(path==="/"){
       expect(await page.locator(screen).evaluate(el=>getComputedStyle(el,"::after").backdropFilter)).toBe("none");
       await expect(page.locator('meta[name="apple-mobile-web-app-status-bar-style"]')).toHaveAttribute("content","default");
       await expect(page.locator(".topbar")).toHaveCSS("isolation","isolate");
       await expect(page.locator(".topbar .brand-mark")).toHaveCSS("filter","none");
     }
-    if(path!=="/")await expect(page.getByRole("link",{name:"Back to Today",exact:true})).toHaveCount(0);
+    if(path==="/friends"||path==="/premium")await expect(page.getByRole("link",{name:"Back to Today",exact:true})).toHaveCount(0);
   }
 });
 
@@ -99,7 +114,7 @@ test("long recovery details scroll below the iPhone status bar",async({page})=>{
   });
   const dialog=page.locator(".sync-recovery-dialog");
   const bounds=(await dialog.boundingBox())!;
-  expect(bounds.y).toBeGreaterThanOrEqual(66);
+  expect(bounds.y).toBeGreaterThanOrEqual(62);
   expect(bounds.y+bounds.height).toBeLessThanOrEqual(738);
   const header=dialog.locator("header");
   const before=(await header.boundingBox())!.y;

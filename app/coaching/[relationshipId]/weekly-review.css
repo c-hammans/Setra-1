@@ -4,7 +4,7 @@
   inset: 0;
   display: grid;
   place-items: center;
-  padding: max(12px, env(safe-area-inset-top)) 12px
+  padding: max(12px, var(--setra-safe-top)) 12px
     max(12px, env(safe-area-inset-bottom));
   background: color-mix(in srgb, #0f172a 58%, transparent);
 }

@@ -9,7 +9,7 @@
   bottom: 100%;
   display: grid;
   gap: 3px;
-  max-height: min(430px, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 100px));
+  max-height: min(430px, calc(100dvh - var(--setra-safe-top) - env(safe-area-inset-bottom, 0px) - 100px));
   overflow: auto;
   overscroll-behavior: contain;
   padding: 8px;

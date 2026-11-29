@@ -1,6 +1,5 @@
 .coaching-screen{min-height:100dvh;padding-bottom:calc(30px + env(safe-area-inset-bottom,0px));background:var(--surface-page);color:var(--text-primary)}
-.coaching-screen::before{content:"";position:fixed;z-index:100;top:0;left:0;right:0;height:calc(env(safe-area-inset-top,0px) + 4px);backdrop-filter:blur(18px);mask-image:linear-gradient(to bottom,#000 0,#000 calc(100% - 4px),transparent);pointer-events:none}
-.coaching-header{height:calc(72px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 18px 0;display:grid;grid-template-columns:40px 1fr 40px;align-items:center}
+.coaching-header{height:calc(72px + var(--setra-safe-top));padding:var(--setra-safe-top) 18px 0;display:grid;grid-template-columns:40px 1fr 40px;align-items:center}
 .coaching-header>a{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--surface-card);color:var(--text-primary);font-size:28px;text-decoration:none}
 .coaching-header>div{display:flex;flex-direction:column;align-items:center}.coaching-header small,.coaching-panel header>span,.coaching-intro>span{color:var(--accent-ink);font-size:calc(10px * var(--text-scale-number,1));font-weight:900;letter-spacing:.15em}.coaching-header b{font-size:14px}
 .coaching-content{width:min(100%,620px);margin:auto;padding:12px 15px 32px}.coaching-intro{padding:18px 5px 20px}.coaching-intro h1{margin:6px 0 5px;font-size:31px;letter-spacing:-.05em}.coaching-intro p{margin:0;color:var(--text-secondary);font-size:12px;line-height:1.45}

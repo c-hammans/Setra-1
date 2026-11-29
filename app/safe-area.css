@@ -1,41 +1,73 @@
-/* Keep the inset for layout only. iOS can composite a fixed backdrop beyond
-   its visible mask, so don't paint a filtered layer over the status bar. */
-:root { --setra-safe-top: env(safe-area-inset-top, 0px); }
-
-:is(.app-shell, .premium-shell, .profile-screen, .friends-screen, .coaching-screen, .coach-client-screen, .awards-screen)[class]::before {
-  content: none;
-}
-
-.app-shell[class]::after {
-  background: var(--surface-page);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  pointer-events: none;
-}
-
-:is(.topbar, .premium-topbar, .friends-header, .coaching-header)[class] {
-  padding-top: var(--setra-safe-top);
-  height: calc(78px + var(--setra-safe-top));
-}
-
-:is(.friends-header, .coaching-header)[class] {
-  height: calc(72px + var(--setra-safe-top));
-}
-
-/* Give installed iPhone apps extra clearance even if their launcher still
-   uses the old translucent status-bar metadata. */
-.app-shell[data-theme] > .topbar {
-  isolation: isolate;
-  background: var(--surface-page);
-}
-
-.app-shell > .topbar .brand-mark {
-  filter: none;
+/* The status-bar inset is spacing, never a filtered layer. All headers and
+   modal bounds use the same inset, including installed Home Screen apps. */
+:root {
+  --setra-standalone-clearance: 0px;
+  --setra-safe-top: calc(env(safe-area-inset-top, 0px) + var(--setra-standalone-clearance));
+  --setra-modal-top: max(12px, calc(var(--setra-safe-top) + 8px));
+  --setra-modal-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  --setra-modal-scrim: rgb(15 23 42 / 58%);
 }
 
 @media (display-mode: standalone) {
-  .app-shell[data-theme] > .topbar {
-    height: calc(90px + var(--setra-safe-top));
-    padding-top: calc(12px + var(--setra-safe-top));
-  }
+  :root { --setra-standalone-clearance: 12px; }
 }
+
+:is(.app-shell, .premium-shell)[class]::after {
+  background: var(--surface-page);
+  pointer-events: none;
+}
+
+/* Opaque controls stay readable when content scrolls underneath them. */
+html body :is(
+  .app-shell[data-theme] > .topbar, .premium-topbar, .profile-header, .profile-save,
+  .import-header, .workout-screen .workout-header, .editor-screen > .workout-header,
+  .endurance-fullpage-shell .compact-endurance-title
+) {
+  background: var(--surface-page);
+  isolation: isolate;
+}
+
+html body :is(.bottom-nav, .premium-bottom-nav) {
+  background: var(--surface-card);
+}
+
+/* A shared dim scrim keeps the context visible without distorting controls.
+   Text and targets inside each popup stay within the same safe bounds. */
+html body :is(
+  .overlay, .friends-profile-overlay, .social-share-overlay,
+  .award-detail-overlay, .new-award-overlay, .weekly-preview-overlay,
+  .athlete-goal-overlay, .coach-groups-overlay, .coach-library-overlay,
+  .coach-program-review-overlay, .coach-review-overlay, .coach-weekly-review-overlay
+)[class] {
+  padding-block: var(--setra-modal-top) var(--setra-modal-bottom);
+  background-color: var(--setra-modal-scrim);
+}
+
+:is(
+  .overlay:not(.live-edit-overlay, .live-add-overlay), .friends-profile-overlay, .social-share-overlay,
+  .award-detail-overlay, .new-award-overlay, .weekly-preview-overlay,
+  .athlete-goal-overlay, .coach-groups-overlay, .coach-library-overlay,
+  .coach-program-review-overlay, .coach-review-overlay, .coach-weekly-review-overlay
+)[class] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+}
+
+html body :is(
+  .overlay:not(.live-edit-overlay, .live-add-overlay), .friends-profile-overlay, .social-share-overlay,
+  .award-detail-overlay, .new-award-overlay, .weekly-preview-overlay,
+  .athlete-goal-overlay, .coach-groups-overlay, .coach-library-overlay,
+  .coach-program-review-overlay, .coach-review-overlay, .coach-weekly-review-overlay
+) > :only-child {
+  min-height: 0;
+  max-height: min(100%, 760px);
+}
+
+html body :is(.plan-approval-dialog, .plus-plans-dialog) {
+  inset-block: var(--setra-modal-top) var(--setra-modal-bottom);
+  max-height: calc(100dvh - var(--setra-modal-top) - var(--setra-modal-bottom));
+}
+
+html body :is(.plan-approval-dialog, .plus-plans-dialog)::backdrop { background: var(--setra-modal-scrim); }

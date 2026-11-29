@@ -17,16 +17,8 @@
 .recovery-backups article div{display:grid;gap:3px;min-width:0}.recovery-backups article small{color:var(--muted)}
 .recovery-backups article button{flex:0 0 auto;min-height:40px;padding:0 12px}
 
-/* Constrain the dialog to the usable grid row, then scroll its whole body
-   together. A long backup list must never push the header into the notch. */
-.overlay.sync-recovery-overlay {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr);
-  place-items: center;
-  padding: calc(12px + var(--setra-safe-top, env(safe-area-inset-top, 0px))) 12px
-    calc(12px + env(safe-area-inset-bottom, 0px));
-}
-.sync-recovery-overlay > .sync-recovery-dialog { min-height: 0; max-height: 100%; }
+/* Scroll recovery details together without moving the dialog header. */
+.sync-recovery-overlay { padding-inline: 12px; }
 .sync-recovery-dialog > header { flex: none; }
 .sync-recovery-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .sync-recovery-body > :is(p, .recovery-backups, .recovery-draft-summary) { margin-inline: 14px; }
@@ -74,13 +66,13 @@
 .move-session-sheet{width:min(100%,430px)}.move-session-sheet .sheet-title p{margin:5px 0 0;color:var(--text-secondary);font-size:calc(10px * var(--text-scale-number,1));line-height:1.35}.move-session-error{margin:0;padding:10px 12px;border-radius:10px;background:#fff1f1;color:#a43636;font-size:calc(10px * var(--text-scale-number,1));line-height:1.4}
 .live-edit-actions .live-exercise-note-field{grid-column:1/-1;display:grid;gap:6px;color:var(--accent-ink);font-size:calc(8px * var(--text-scale-number,1));font-weight:900;letter-spacing:.1em}.live-edit-actions .live-exercise-note-field textarea{width:100%;min-height:82px;padding:11px;border:1px solid var(--border-subtle);border-radius:11px;background:var(--surface-neutral);color:var(--text-primary);font:inherit;font-size:max(16px,calc(12px * var(--text-scale-number,1)));font-weight:500;letter-spacing:0;resize:vertical}
 .live-edit-actions .delete-live-exercise-action{grid-column:1/-1;border-color:#f1caca;background:#fff5f5;color:#a43636}.live-edit-actions .delete-live-exercise-action b{background:#ffe5e5!important;color:#b32929!important}
-.live-order-sheet{display:flex;width:min(100%,520px);max-height:min(720px,calc(100dvh - max(32px,env(safe-area-inset-top)) - max(24px,env(safe-area-inset-bottom))));flex-direction:column;overflow:hidden}.live-order-sheet .sheet-title p{margin:4px 0 0;color:var(--text-secondary);font-size:calc(10px * var(--text-scale-number,1))}.live-order-exercises{display:grid;min-height:0;gap:8px;overflow-y:auto;overscroll-behavior:contain}.live-order-exercises>div{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:58px;padding:7px 11px 7px 7px;border-radius:13px;background:var(--surface-card);box-shadow:var(--shadow-card)}.live-order-exercises>div.dragging-exercise{opacity:.65;outline:2px solid var(--accent);outline-offset:-2px}.live-order-exercises .drag-handle{display:grid;width:44px;height:44px;place-items:center;padding:0;border:1px solid var(--accent-border);border-radius:10px;background:var(--accent-tint);color:var(--accent-ink);font-size:20px;touch-action:none;cursor:grab}.live-order-exercises>div>span{display:flex;min-width:0;flex-direction:column;gap:2px}.live-order-exercises>div>span b{overflow-wrap:anywhere;font-size:calc(12px * var(--text-scale-number,1))}.live-order-exercises>div>span small{color:var(--text-secondary);font-size:calc(8px * var(--text-scale-number,1))}.live-order-exercises>div>em{color:var(--text-secondary);font-size:calc(10px * var(--text-scale-number,1));font-style:normal;font-weight:800}.live-order-done{flex:none;margin-top:12px}
+.live-order-sheet{display:flex;width:min(100%,520px);max-height:min(720px,calc(100dvh - max(32px,var(--setra-safe-top)) - max(24px,env(safe-area-inset-bottom))));flex-direction:column;overflow:hidden}.live-order-sheet .sheet-title p{margin:4px 0 0;color:var(--text-secondary);font-size:calc(10px * var(--text-scale-number,1))}.live-order-exercises{display:grid;min-height:0;gap:8px;overflow-y:auto;overscroll-behavior:contain}.live-order-exercises>div{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:58px;padding:7px 11px 7px 7px;border-radius:13px;background:var(--surface-card);box-shadow:var(--shadow-card)}.live-order-exercises>div.dragging-exercise{opacity:.65;outline:2px solid var(--accent);outline-offset:-2px}.live-order-exercises .drag-handle{display:grid;width:44px;height:44px;place-items:center;padding:0;border:1px solid var(--accent-border);border-radius:10px;background:var(--accent-tint);color:var(--accent-ink);font-size:20px;touch-action:none;cursor:grab}.live-order-exercises>div>span{display:flex;min-width:0;flex-direction:column;gap:2px}.live-order-exercises>div>span b{overflow-wrap:anywhere;font-size:calc(12px * var(--text-scale-number,1))}.live-order-exercises>div>span small{color:var(--text-secondary);font-size:calc(8px * var(--text-scale-number,1))}.live-order-exercises>div>em{color:var(--text-secondary);font-size:calc(10px * var(--text-scale-number,1));font-style:normal;font-weight:800}.live-order-done{flex:none;margin-top:12px}
 .app-shell[data-theme="dark"] .plan-live-workout,.app-shell[data-theme="dark"] .live-order-exercises>div{background:var(--surface-card)}.app-shell[data-theme="dark"] .live-edit-actions .live-exercise-note-field textarea{border-color:var(--line);background:#0f141c}.app-shell[data-theme="dark"] .live-edit-actions .delete-live-exercise-action{border-color:#6f3434;background:#341f22;color:#ffb7b7}.app-shell[data-theme="dark"] .move-session-error{background:#341f22;color:#ffb7b7}
 
 @media(max-width:480px){
   .workout-screen .set-row input,.workout-screen .set-row input[maxlength="12"]{font-size:max(16px,calc(13px * var(--text-scale-number,1)));padding-inline:3px}
   .workout-view-totals small{display:block;margin-top:3px;color:var(--muted);font-size:max(10px,calc(8px * var(--text-scale-number,1)));line-height:1.25}
-  .resume-card{align-items:flex-start;flex-wrap:wrap}.resume-card>div:first-child{min-width:0;flex:1 1 180px}.resume-card-actions{width:100%;justify-content:flex-end}.resume-card-actions button{min-height:42px}.plan-live-workout{align-items:flex-start;flex-wrap:wrap}.plan-live-workout>div{flex:1 1 190px}.live-order-sheet{max-height:calc(100dvh - max(24px,env(safe-area-inset-top)) - max(18px,env(safe-area-inset-bottom)))}
+  .resume-card{align-items:flex-start;flex-wrap:wrap}.resume-card>div:first-child{min-width:0;flex:1 1 180px}.resume-card-actions{width:100%;justify-content:flex-end}.resume-card-actions button{min-height:42px}.plan-live-workout{align-items:flex-start;flex-wrap:wrap}.plan-live-workout>div{flex:1 1 190px}.live-order-sheet{max-height:calc(100dvh - max(24px,var(--setra-safe-top)) - max(18px,env(safe-area-inset-bottom)))}
 }
 @media(max-width:350px){
   .set-head,.set-row{grid-template-columns:28px 52px repeat(3,minmax(42px,1fr)) 34px;gap:4px}
@@ -90,4 +82,4 @@
 .move-session-error,.app-shell[data-theme=dark] .move-session-error{background:var(--destructive-surface);color:var(--destructive)}
 .live-edit-actions .delete-live-exercise-action,.app-shell[data-theme=dark] .live-edit-actions .delete-live-exercise-action{border-color:color-mix(in srgb,var(--destructive) 35%,var(--border-subtle));background:var(--destructive-surface);color:var(--destructive)}
 .live-edit-actions .delete-live-exercise-action b{background:color-mix(in srgb,var(--destructive) 12%,var(--destructive-surface))!important;color:var(--destructive)!important}
-.plus-progress-target,#adaptive-weekly-review{scroll-margin-top:calc(env(safe-area-inset-top,0px) + 16px)}
+.plus-progress-target,#adaptive-weekly-review{scroll-margin-top:calc(var(--setra-safe-top) + 16px)}
