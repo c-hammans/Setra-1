@@ -37,3 +37,7 @@
 .setra-more-panel a:is(:hover,:focus-visible) { background: var(--surface-tint); }
 .setra-more-panel a span { color: var(--accent-ink); }
 .more-section-layout { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+.more-section-layout .more-landing-header {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+}

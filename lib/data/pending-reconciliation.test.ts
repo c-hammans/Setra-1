@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {overlayPendingStrength} from "./pending-reconciliation.ts";
+import {overlayPendingStrength,projectStrengthCalendar,resumableStrengthDraft} from "./pending-reconciliation.ts";
 import type {AppData,Workout} from "../setra/types.ts";
 import type {PendingDiaryChange} from "./local-diary.ts";
 
@@ -28,4 +28,22 @@ test("a competing planned completion stays in recovery while History shows the c
   assert.equal(pending.payload.workout.name,"Device completion");
   pending.payload.workout.templateId=undefined;
   assert.equal(overlayPendingStrength({...base,workouts:[stored]},[pending]).workouts.length,2);
+});
+
+test("a finished occurrence excludes cached or cloud drafts even with a different workout ID",()=>{
+  const draft={...workout("Draft"),templateId:"plan"};
+  const remotelyComplete={...draft,id:"remote",completedAt:"2026-09-19T09:30:00Z"};
+  assert.equal(resumableStrengthDraft(draft,[remotelyComplete],[]),null);
+  assert.equal(resumableStrengthDraft(draft,[{...remotelyComplete,id:"w"}],[]),null);
+  assert.equal(resumableStrengthDraft(draft,[],[change("queued",4,"Finished locally")]),null);
+  assert.equal(resumableStrengthDraft(draft,[],[]),draft);
+});
+
+test("a failed older completion does not replace verified history or recreate a planned card",()=>{
+  const cloud={...workout("Complete"),templateId:"plan"};
+  const outdated={...change("old",2,"Outdated"),failure:{kind:"conflict" as const,message:"Old revision",attempts:1}};
+  const schedule=[{date:cloud.date,templateId:"plan"},{date:"2026-09-20",templateId:"plan"}];
+  const projected=projectStrengthCalendar(overlayPendingStrength({...base,workouts:[cloud],scheduled:schedule},[outdated]));
+  assert.deepEqual(projected.workouts,[cloud]);
+  assert.deepEqual(projected.scheduled,[schedule[1]]);
 });

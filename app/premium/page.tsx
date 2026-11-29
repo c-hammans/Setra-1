@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { PremiumBadge } from "@/components/premium";
@@ -55,7 +54,7 @@ export default function PremiumPage() {
 
   return <main className="premium-shell" data-theme={resolvedAppearance} style={createSetraTheme(appColour, resolvedAppearance, textScale)}>
     <header className="premium-topbar">
-      <Link className="premium-brand" href="/?tab=today" aria-label="Back to Today"><span className="premium-brand-mark" /><b>setra</b></Link>
+      <div className="premium-brand"><span className="premium-brand-mark" aria-hidden="true" /><b>setra</b></div>
     </header>
     <PlusFeatureHub access={access} loading={loading}/>
 

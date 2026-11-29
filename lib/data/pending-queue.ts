@@ -68,3 +68,32 @@ export function selectDurablePendingLeaves<T extends ChangeLike&{supersedesOpera
   const legacyLeaves=compactPendingChanges(legacy);
   return [...durableLeaves,...legacyLeaves].sort((a,b)=>a.updatedAt.localeCompare(b.updatedAt)||a.operationId.localeCompare(b.operationId));
 }
+
+// Rebase descendants of an acknowledged operation without breaking the links
+// between surviving edits. Otherwise each intermediate autosave becomes a leaf.
+export function rebaseAcknowledgedDescendants<T extends DurablePendingChangeBase&{expectedVersion:number;failure?:unknown}>(
+  items:T[],key:string,acknowledged:ReadonlySet<string>,version:number,
+){
+  const byId=new Map(items.map(item=>[item.operationId,item]));
+  return items.flatMap(item=>{
+    if(item.key!==key||acknowledged.has(item.operationId))return [];
+    const seen=new Set<string>();
+    let ancestor=item.supersedesOperationId;
+    while(ancestor&&!seen.has(ancestor)){
+      if(acknowledged.has(ancestor))return [{...item,expectedVersion:Math.max(item.expectedVersion,version),failure:undefined,
+        supersedesOperationId:ancestor===item.supersedesOperationId?undefined:item.supersedesOperationId}];
+      seen.add(ancestor);
+      ancestor=byId.get(ancestor)?.supersedesOperationId;
+    }
+    return [];
+  });
+}
+
+export function newRecoveryOperation<T extends DurablePendingChangeBase&{expectedVersion:number;failure?:unknown;protocolVersion?:number}>(
+  change:T,items:T[],newId:string,expectedVersion:number,now=Date.now(),
+){
+  const base:Omit<T,"failure"|"protocolVersion">=change;
+  return {...base,operationId:newId,revision:nextRevision(items,change.key,now),
+    updatedAt:new Date(now).toISOString(),expectedVersion,protocolVersion:2 as const,
+    failure:undefined,supersedesOperationId:change.operationId};
+}

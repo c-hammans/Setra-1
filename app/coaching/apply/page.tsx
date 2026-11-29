@@ -59,7 +59,6 @@ export default function CoachApplicationPage() {
             {!loading && status === "error" && <p role="status">Coaching requests are unavailable right now.</p>}
             {message && <p role="status">{message}</p>}
           </>}
-        <nav className="auth-information-links" aria-label="Setra"><Link href="/?tab=today">Back to Today</Link></nav>
       </section>
     </main>
   );

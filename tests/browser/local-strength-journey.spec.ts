@@ -70,4 +70,20 @@ for(const width of [320,390,768,1280])test(`planned strength session survives ed
     const diary=JSON.parse(localStorage.getItem("form-strength-diary")!) as AppData;
     return {count:diary.workouts.length,time:diary.workouts[0]?.endedAt,storedExercises:diary.workouts[0]?.exercises.length,templateExercises:diary.templates[0]?.exercises.length};
   })).toEqual({count:1,time:"08:00",storedExercises:2,templateExercises:3});
+  // Simulate a reload arriving before the optimistic diary snapshot was saved,
+  // with an older live draft still cached on the device.
+  await page.evaluate(()=>{
+    const diary=JSON.parse(localStorage.getItem("form-strength-diary")!) as AppData;
+    const finished=diary.workouts[0];
+    const draft={...finished,completedAt:undefined,exercises:finished.exercises.map(item=>({...item,sets:item.sets.map(set=>({...set,done:false}))}))};
+    localStorage.setItem("form-active-workout",JSON.stringify({workout:draft,updatedAt:new Date().toISOString()}));
+    sessionStorage.setItem("setra-navigation-resume:guest",JSON.stringify({location:"/",backgroundedAt:Date.now(),view:"live-workout"}));
+    localStorage.setItem("form-strength-diary",JSON.stringify({...diary,workouts:[],scheduled:[{date:finished.date,templateId:finished.templateId}]}));
+  });
+  await page.reload();
+  await expect(page.getByRole("button",{name:"Weekly Preview",exact:true})).toBeVisible();
+  await expect(live).toHaveCount(0);
+  await expect(resume).toHaveCount(0);
+  await expect(page.getByRole("button",{name:/Start workout/})).toHaveCount(0);
+  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem("form-strength-diary")!)?.workouts.length)).toBe(1);
 });

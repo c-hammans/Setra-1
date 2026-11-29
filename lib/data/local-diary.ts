@@ -1,6 +1,6 @@
 import type { AppData, EnduranceSession, EnduranceTemplate, Template, Workout } from "@/lib/setra/types";
 import type {AppearanceMode,TextScale} from "@/lib/setra/appearance";
-import {mergeUniqueOperations,nextRevision,normalizePendingChanges,selectDurablePendingLeaves} from "@/lib/data/pending-queue";
+import {mergeUniqueOperations,newRecoveryOperation,nextRevision,normalizePendingChanges,rebaseAcknowledgedDescendants,selectDurablePendingLeaves} from "@/lib/data/pending-queue";
 
 const DIARY_KEY="form-strength-diary";
 const DRAFT_KEY="form-active-workout";
@@ -70,7 +70,11 @@ const operationPrefix=(userId?:string|null)=>`${accountKey(PENDING_OPERATION_KEY
 const operationStorageKey=(operationId:string,userId?:string|null)=>`${operationPrefix(userId)}${operationId}`;
 const RECOVERY_BACKUP_KEY="setra-recovery-backups-v1";
 export function loadLocalWriteVersions(userId?:string|null):Record<string,number>{if(typeof window==="undefined")return{};try{const raw=window.localStorage.getItem(accountKey(WRITE_VERSIONS_KEY,userId));return raw?JSON.parse(raw) as Record<string,number>:{}}catch{return{}}}
-export function saveLocalWriteVersions(versions:Record<string,number>,userId?:string|null){if(typeof window!=="undefined")try{window.localStorage.setItem(accountKey(WRITE_VERSIONS_KEY,userId),JSON.stringify(versions))}catch{/* A later cloud refresh can restore versions. */}}
+export function saveLocalWriteVersions(versions:Record<string,number>,userId?:string|null){if(typeof window!=="undefined")try{
+  const latest=loadLocalWriteVersions(userId);
+  for(const [key,version] of Object.entries(versions))latest[key]=Math.max(latest[key]||0,version);
+  window.localStorage.setItem(accountKey(WRITE_VERSIONS_KEY,userId),JSON.stringify(latest));
+}catch{/* A later cloud refresh can restore versions. */}}
 export function recordAcceptedWrite(key:string,version:number,userId?:string|null){if(!Number.isSafeInteger(version)||version<0)return;const versions=loadLocalWriteVersions(userId);versions[key]=Math.max(versions[key]||0,version);saveLocalWriteVersions(versions,userId)}
 function loadAllPendingDiaryChanges(userId?:string|null):PendingDiaryChange[]{
   if(typeof window==="undefined")return[];
@@ -111,8 +115,7 @@ export function removePendingDiaryChange(key:string,operationId:string,userId?:s
     // the acknowledged records. If any write fails, every acknowledged operation is
     // still present and can safely be replayed using its stable operation ID.
     if(resultingVersion!=null){
-      const replacements:PendingDiaryChange[]=[];
-      for(const item of all.filter(item=>item.key===key&&!acknowledged.has(item.operationId))){let ancestor=item.supersedesOperationId?byId.get(item.supersedesOperationId):undefined;let followsAcknowledged=Boolean(item.supersedesOperationId&&acknowledged.has(item.supersedesOperationId));const seen=new Set<string>();while(ancestor&&!followsAcknowledged&&!seen.has(ancestor.operationId)){seen.add(ancestor.operationId);followsAcknowledged=acknowledged.has(ancestor.operationId);ancestor=ancestor.supersedesOperationId?byId.get(ancestor.supersedesOperationId):undefined}if(followsAcknowledged)replacements.push({...item,expectedVersion:resultingVersion,failure:undefined,supersedesOperationId:undefined})}
+      const replacements=rebaseAcknowledgedDescendants(all,key,acknowledged,resultingVersion);
       for(const replacement of replacements)window.localStorage.setItem(operationStorageKey(replacement.operationId,userId),JSON.stringify(replacement));
       const versions=loadLocalWriteVersions(userId);versions[key]=Math.max(versions[key]||0,resultingVersion);window.localStorage.setItem(accountKey(WRITE_VERSIONS_KEY,userId),JSON.stringify(versions));
     }
@@ -124,7 +127,20 @@ export function loadRecoveryBackups(userId?:string|null):PendingDiaryChange[]{if
 export function removeRecoveryBackup(operationId:string,userId?:string|null):LocalWriteResult{const updatedAt=new Date().toISOString();if(typeof window==="undefined")return{ok:false,updatedAt,error:"Browser storage is unavailable."};try{const key=accountKey(RECOVERY_BACKUP_KEY,userId);window.localStorage.setItem(key,JSON.stringify(loadRecoveryBackups(userId).filter(item=>item.operationId!==operationId)));return{ok:true,updatedAt}}catch(error){return{ok:false,updatedAt,error:error instanceof Error?error.message:"The recovery backup could not be removed."}}}
 export function markPendingDiaryFailure(operationId:string,failure:PendingFailure,userId?:string|null){if(typeof window==="undefined")return;try{const key=operationStorageKey(operationId,userId);const raw=window.localStorage.getItem(key);if(!raw)return;window.localStorage.setItem(key,JSON.stringify({...JSON.parse(raw),failure}))}catch{/* Preserve the original operation if metadata cannot be updated. */}}
 export function clearPendingDiaryFailure(operationId:string,userId?:string|null){if(typeof window==="undefined")return;try{const key=operationStorageKey(operationId,userId);const raw=window.localStorage.getItem(key);if(!raw)return;const value=JSON.parse(raw);delete value.failure;window.localStorage.setItem(key,JSON.stringify(value))}catch{/* The recovery action can be tried again. */}}
-export function rebasePendingDiaryChange(operationId:string,expectedVersion:number,userId?:string|null,completeWorkout=false):LocalWriteResult{const updatedAt=new Date().toISOString();if(typeof window==="undefined")return{ok:false,updatedAt,error:"Browser storage is unavailable."};try{const key=operationStorageKey(operationId,userId);const raw=window.localStorage.getItem(key);if(!raw)return{ok:false,updatedAt,error:"The pending device change could not be found."};const change=JSON.parse(raw) as PendingDiaryChange;const next=change.kind==="save_workout"&&completeWorkout?{...change,expectedVersion,failure:undefined,payload:{workout:{...change.payload.workout,completedAt:change.payload.workout.completedAt||updatedAt,updatedAt},status:"completed" as const}}:{...change,expectedVersion,failure:undefined};window.localStorage.setItem(key,JSON.stringify(next));return{ok:true,updatedAt}}catch(error){return{ok:false,updatedAt,error:error instanceof Error?error.message:"The pending change could not be prepared for retry."}}}
+export function rebasePendingDiaryChange(operationId:string,expectedVersion:number,userId?:string|null):LocalWriteResult{
+  const updatedAt=new Date().toISOString();
+  if(typeof window==="undefined")return{ok:false,updatedAt,error:"Browser storage is unavailable."};
+  try{
+    const pending=loadPendingDiaryChanges(userId);
+    const change=pending.find(item=>item.operationId===operationId);
+    if(!change)return{ok:false,updatedAt,error:"This change has already moved on. Refresh Sync Recovery and compare the latest copies."};
+    const newId=typeof crypto!=="undefined"&&"randomUUID" in crypto?crypto.randomUUID():`${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const next=newRecoveryOperation(change,pending,newId,expectedVersion);
+    // Preserve the old operation until the new one is durably queued and acknowledged.
+    window.localStorage.setItem(operationStorageKey(newId,userId),JSON.stringify(next));
+    return{ok:true,updatedAt};
+  }catch(error){return{ok:false,updatedAt,error:error instanceof Error?error.message:"The pending change could not be prepared for retry."}}
+}
 export function canImportLegacyDiary(userId:string){if(typeof window==="undefined")return false;const owner=window.localStorage.getItem(OWNER_KEY);return !owner||owner===userId}
 export function claimLegacyDiary(userId:string){if(typeof window!=="undefined")window.localStorage.setItem(OWNER_KEY,userId)}
 export function loadLocalAppColour(userId?:string|null){if(typeof window==="undefined")return null;return window.localStorage.getItem(accountKey(APP_COLOUR_KEY,userId))}
