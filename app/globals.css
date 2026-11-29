@@ -456,3 +456,7 @@ html,body{background:var(--surface-page);color:var(--text-primary)}
 .coach-feedback-notice-content small{overflow:hidden;color:var(--text-secondary);font-size:calc(8px * var(--text-scale-number,1));text-overflow:ellipsis;white-space:nowrap}
 .coach-feedback-notice-close{display:grid;place-items:center;width:38px;height:38px;align-self:center;border:0;border-radius:11px;background:var(--surface-neutral);color:var(--text-primary);font-size:22px;line-height:1}
 .completion-receipt{max-height:calc(100dvh - 24px);overflow:auto}
+
+.coach-prescription-note{font-size:calc(12px * var(--text-scale-number,1));line-height:1.45;overflow-wrap:anywhere}
+.planned-card .coach-prescription-note{color:var(--accent-strong-contrast)}
+.endurance-workout-view .coach-prescription-note{color:var(--text-secondary)}
