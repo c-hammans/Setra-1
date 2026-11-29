@@ -166,7 +166,6 @@ import {
   newTemplateWorkout,
 } from "@/lib/setra/new-workout";
 import {
-  otherPlannedStrengthCompletion,
   projectStrengthCalendar,
   resumableStrengthDraft,
   strengthCompletionForDraft,
@@ -1740,12 +1739,14 @@ export default function Home() {
   const [syncRecoveryOpen, setSyncRecoveryOpen] = useState(false);
   const [recoverySnapshot, setRecoverySnapshot] = useState<{
     strength: AppData;
+    strengthDrafts: Workout[];
     sessions: EnduranceSession[];
     templates: EnduranceTemplate[];
   } | null>(null);
   const [recoveryLoadState, setRecoveryLoadState] = useState<
     "idle" | "loading" | "ready" | "error"
   >("idle");
+  const recoveryDraftId = savedDraft?.id;
   const [discardRecoveryId, setDiscardRecoveryId] = useState<string | null>(
     null,
   );
@@ -2774,24 +2775,24 @@ export default function Home() {
     let cancelled = false;
     setRecoveryLoadState("loading");
     setRecoverySnapshot(null);
+    // A failed write can belong to an older draft. Comparing only against
+    // the newest cloud draft can incorrectly show "No cloud record".
+    const draftIds = new Set(loadPendingDiaryChanges(user?.id).flatMap(change =>
+      change.failure && change.kind === "save_workout" ? [change.payload.workout.id] :
+        change.failure && change.kind === "delete_workout" ? [change.payload.clientId] : [],
+    ));
+    if (recoveryDraftId) draftIds.add(recoveryDraftId);
     Promise.all([
       diaryService.load(),
-      diaryService.loadDraft(),
+      Promise.all([...draftIds].map(id => diaryService.loadDraft(id))),
       trainingService.loadEndurance(),
       trainingService.loadEnduranceTemplates(),
     ])
-      .then(([strength, draft, sessions, templates]) => {
+      .then(([strength, drafts, sessions, templates]) => {
         if (!cancelled) {
           setRecoverySnapshot({
-            strength: {
-              ...strength,
-              workouts: draft&&!strength.workouts.some(item=>item.id===draft.id)
-                ? [
-                    ...strength.workouts,
-                    draft,
-                  ]
-                : strength.workouts,
-            },
+            strength,
+            strengthDrafts: drafts.filter((draft): draft is Workout => draft !== null),
             sessions,
             templates,
           });
@@ -2807,7 +2808,7 @@ export default function Home() {
     return () => {
       cancelled = true;
     };
-  }, [syncRecoveryOpen, diaryService, trainingService]);
+  }, [syncRecoveryOpen, diaryService, trainingService, user?.id, recoveryDraftId]);
   function runCloud<T>(action: (service: DiaryService) => Promise<T>) {
     if (!diaryService) return;
     setCloudState("loading");
@@ -3155,14 +3156,13 @@ export default function Home() {
       const workouts=recoverySnapshot.strength.workouts;
       if(change.kind==="save_workout"){
         const {workout}=change.payload;
-        const exact=workouts.find(item=>item.id===workout.id);
-        if(!exact?.completedAt){
-          const winner=otherPlannedStrengthCompletion(workouts.filter(item=>item.completedAt),workout);
-          if(winner)return winner;
-        }
-        return exact??null;
+        return strengthCompletionForDraft(workouts,workout)
+          ??recoverySnapshot.strengthDrafts.find(item=>item.id===workout.id)
+          ??null;
       }
-      return workouts.find(item=>item.id===change.payload.clientId)??null;
+      return workouts.find(item=>item.id===change.payload.clientId)
+        ??recoverySnapshot.strengthDrafts.find(item=>item.id===change.payload.clientId)
+        ??null;
     }
     if (
       change.kind === "save_strength_template" ||
@@ -3205,6 +3205,13 @@ export default function Home() {
       );
     return recoverySnapshot.strength.scheduled;
   };
+  const savedDraftCloudStatus = !savedDraft || !recoverySnapshot
+    ? null
+    : strengthCompletionForDraft(recoverySnapshot.strength.workouts, savedDraft)
+      ? "Completed"
+      : recoverySnapshot.strengthDrafts.some(draft => draft.id === savedDraft.id)
+        ? "In progress"
+        : "No cloud record";
   async function retrySyncIssue(change: PendingDiaryChange) {
     if (!diaryService || recoveryActionLockRef.current.has(change.operationId))
       return;
@@ -4209,6 +4216,8 @@ export default function Home() {
   };
   function resumeSavedWorkout() {
     if (!savedDraft) return;
+    completionLockRef.current = false;
+    setCompletionSaving(false);
     const restoredDraft = savedDraft;
     setSelectedDate(restoredDraft.date);
     setExpandedLiveExercises(new Set());
@@ -8911,6 +8920,7 @@ export default function Home() {
                 ×
               </button>
             </header>
+            <div className="sync-recovery-body">
             {recoveryLoadState === "loading" && (
               <p role="status">Loading the latest cloud versions…</p>
             )}
@@ -8920,6 +8930,15 @@ export default function Home() {
                 remain safe. Close this window and try again when connected.
               </p>
             )}
+            {savedDraft && !syncIssues.some(change =>
+              change.kind === "save_workout" && change.payload.workout.id === savedDraft.id
+            ) && (
+              <section className="recovery-draft-summary" aria-label="Workout still in progress">
+                <b>Still in progress: {savedDraft.name} · {formatDate(savedDraft.date)}</b>
+                <p>This device: In progress{savedDraftCloudStatus && ` · Cloud: ${savedDraftCloudStatus}`}</p>
+                <small>This draft is separate from the sync conflicts and backups below.</small>
+              </section>
+            )}
             <div className="sync-recovery-list">
               {syncIssues.map((change) => {
                 const cloud = serverRecord(change);
@@ -8927,6 +8946,8 @@ export default function Home() {
                   recoveryLoadState === "ready"
                     ? recoveryComparison(change, cloud)
                     : [];
+                const summaryFields = fields.filter(field => field.label === "Status" || field.label === "Completed sets");
+                const detailFields = fields.filter(field => !summaryFields.includes(field));
                 return (
                   <article key={change.operationId}>
                     <b>{pendingLabel(change)}{change.kind==="save_workout"&&` · ${formatDate(change.payload.workout.date)}`}</b>
@@ -8936,7 +8957,7 @@ export default function Home() {
                         ?"Your finished workout is saved on this device. Its cloud save needs attention."
                         :"This copy is a draft. Retrying sync will save the draft, not finish the workout."}</small>
                     )}
-                    {recoveryLoadState === "ready" && (
+                    {summaryFields.length > 0 && (
                       <div
                         className="recovery-comparison"
                         role="table"
@@ -8947,7 +8968,7 @@ export default function Home() {
                           <b role="columnheader">This device</b>
                           <b role="columnheader">Cloud</b>
                         </div>
-                        {fields.map((field) => (
+                        {summaryFields.map((field) => (
                           <div
                             role="row"
                             className={field.different ? "different" : ""}
@@ -8971,7 +8992,7 @@ export default function Home() {
                       <button
                         onClick={() => setDiscardRecoveryId(change.operationId)}
                       >
-                        Use cloud copy
+                          Keep cloud copy
                       </button>
                       {change.kind.startsWith("save_") && (
                         <button
@@ -8985,9 +9006,9 @@ export default function Home() {
                     {discardRecoveryId === change.operationId && (
                       <div className="recovery-confirm" role="alert">
                         <p>
-                          <b>Replace the device change?</b> Setra will discard
-                          this pending version, remove its matching active
-                          draft, then reload the cloud copy.
+                          <b>Keep the cloud copy?</b> Setra will stop retrying
+                          this device change and save it under Recovery backups.
+                          The cloud copy won’t be changed.
                         </p>
                         <div>
                           <button onClick={() => setDiscardRecoveryId(null)}>
@@ -8999,21 +9020,36 @@ export default function Home() {
                         </div>
                       </div>
                     )}
+                    {detailFields.length > 0 && (
+                      <details className="recovery-field-details">
+                        <summary>Compare more details</summary>
+                        <dl>
+                          {detailFields.map(field => (
+                            <div key={field.label}>
+                              <dt>{field.label}</dt>
+                              <dd>This device: {field.device}</dd>
+                              <dd>Cloud: {field.cloud}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </details>
+                    )}
                   </article>
                 );
               })}
             </div>
             {recoveryBackups.length > 0 && (
-              <section className="recovery-backups">
-                <span>RECOVERY BACKUPS</span>
+              <details className="recovery-backups">
+                <summary>Recovery backups ({recoveryBackups.length})</summary>
                 <p>
-                  Setra keeps up to 20 replaced device snapshots in this browser
-                  so they are not silently lost.
+                  These copies are stored on this device and aren’t waiting to sync.
+                  Restore one only if you need to put that specific copy back in the queue.
                 </p>
                 {recoveryBackups.map((change) => (
                   <article key={change.operationId}>
                     <div>
-                      <b>{pendingLabel(change)}</b>
+                      <b>{pendingLabel(change)}{change.kind === "save_workout" && ` · ${formatDate(change.payload.workout.date)}`}</b>
+                      {change.kind === "save_workout" && <small>{change.payload.status === "completed" ? "Finished workout" : "In-progress draft"}</small>}
                       <small>
                         Saved{" "}
                         {new Intl.DateTimeFormat("en-AU", {
@@ -9027,8 +9063,9 @@ export default function Home() {
                     </button>
                   </article>
                 ))}
-              </section>
+              </details>
             )}
+            </div>
             {syncIssues.length === 0 && recoveryBackups.length === 0 && (
               <p className="sync-recovery-empty">
                 No changes currently need review.

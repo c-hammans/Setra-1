@@ -28,7 +28,7 @@ export function recoveryComparison(change:PendingDiaryChange,cloud:unknown):Reco
   if(change.kind==="save_workout"){
     const deviceWorkout=change.payload.workout;const cloudWorkout=cloud as Workout|null;
     device=workoutSummary(deviceWorkout,change.payload.status);if(cloudWorkout)remote=workoutSummary(cloudWorkout);
-    const fields=Object.keys(device).map(label=>({label,device:text(device[label]),cloud:cloudWorkout?text(remote[label]):"No cloud record",different:!cloudWorkout||device[label]!==remote[label]})).filter(field=>field.different);
+    const fields=Object.keys(device).map(label=>({label,device:text(device[label]),cloud:cloudWorkout?text(remote[label]):"No cloud record",different:!cloudWorkout||device[label]!==remote[label]})).filter(field=>field.different||field.label==="Status");
     const count=Math.max(deviceWorkout.exercises.length,cloudWorkout?.exercises.length||0);
     for(let index=0;index<count;index++){
       const local=deviceWorkout.exercises[index];const remoteExercise=cloudWorkout?.exercises[index];

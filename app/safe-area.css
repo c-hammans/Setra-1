@@ -21,3 +21,21 @@
 :is(.friends-header, .coaching-header)[class] {
   height: calc(72px + var(--setra-safe-top));
 }
+
+/* Give installed iPhone apps extra clearance even if their launcher still
+   uses the old translucent status-bar metadata. */
+.app-shell[data-theme] > .topbar {
+  isolation: isolate;
+  background: var(--surface-page);
+}
+
+.app-shell > .topbar .brand-mark {
+  filter: none;
+}
+
+@media (display-mode: standalone) {
+  .app-shell[data-theme] > .topbar {
+    height: calc(90px + var(--setra-safe-top));
+    padding-top: calc(12px + var(--setra-safe-top));
+  }
+}

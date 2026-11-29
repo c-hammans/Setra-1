@@ -10,12 +10,34 @@
 .recovery-actions,.recovery-confirm>div{display:flex;flex-wrap:wrap;gap:8px}
 .recovery-confirm{margin-top:10px;padding:12px;border-radius:12px;background:var(--surface-tint)}
 .recovery-backups{margin-top:18px;padding-top:16px;border-top:1px solid var(--border-subtle)}
-.recovery-backups>span{color:var(--accent);font-size:calc(9px * var(--text-scale-number,1));font-weight:800;letter-spacing:.14em}
+.recovery-backups>summary,.recovery-field-details>summary{color:var(--accent-ink);font-size:calc(10px * var(--text-scale-number,1));font-weight:800;cursor:pointer}
 .recovery-backups>p{margin:6px 0 12px;color:var(--muted);font-size:calc(11px * var(--text-scale-number,1));line-height:1.45}
 .recovery-backups article{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0}
 .recovery-backups article+article{border-top:1px solid var(--border-subtle)}
 .recovery-backups article div{display:grid;gap:3px;min-width:0}.recovery-backups article small{color:var(--muted)}
 .recovery-backups article button{flex:0 0 auto;min-height:40px;padding:0 12px}
+
+/* Constrain the dialog to the usable grid row, then scroll its whole body
+   together. A long backup list must never push the header into the notch. */
+.overlay.sync-recovery-overlay {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  padding: calc(12px + var(--setra-safe-top, env(safe-area-inset-top, 0px))) 12px
+    calc(12px + env(safe-area-inset-bottom, 0px));
+}
+.sync-recovery-overlay > .sync-recovery-dialog { min-height: 0; max-height: 100%; }
+.sync-recovery-dialog > header { flex: none; }
+.sync-recovery-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.sync-recovery-body > :is(p, .recovery-backups, .recovery-draft-summary) { margin-inline: 14px; }
+.sync-recovery-body > .sync-recovery-list { overflow: visible; }
+.sync-recovery-body > .recovery-backups { margin-bottom: 16px; }
+.recovery-draft-summary { margin-bottom: 10px; padding: 12px; border-radius: 12px; background: var(--surface-neutral); }
+.recovery-draft-summary p { margin: 5px 0; }
+.recovery-draft-summary small { color: var(--text-secondary); }
+.recovery-field-details { margin-top: 12px; }
+.sync-recovery-list .recovery-field-details dl { grid-template-columns: minmax(0, 1fr); }
+.sync-recovery-list .recovery-field-details dd { white-space: normal; overflow-wrap: anywhere; }
 @media(max-width:370px){.recovery-comparison>div{grid-template-columns:1fr}.recovery-comparison>div:first-child{display:none}}
 .live-exercise-title{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:9px}
 .live-exercise-title>div:first-child{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;min-width:0;width:100%}

@@ -76,7 +76,37 @@ test("iPhone safe areas do not paint a blur over the header or navigation",async
     await page.evaluate(()=>document.documentElement.style.setProperty("--setra-safe-top","54px"));
     expect(await page.locator(screen).evaluate(el=>getComputedStyle(el,"::before").content)).toBe("none");
     expect((await page.locator(header).boundingBox())!.y).toBeGreaterThanOrEqual(54);
-    if(path==="/")expect(await page.locator(screen).evaluate(el=>getComputedStyle(el,"::after").backdropFilter)).toBe("none");
+    if(path==="/"){
+      expect(await page.locator(screen).evaluate(el=>getComputedStyle(el,"::after").backdropFilter)).toBe("none");
+      await expect(page.locator('meta[name="apple-mobile-web-app-status-bar-style"]')).toHaveAttribute("content","default");
+      await expect(page.locator(".topbar")).toHaveCSS("isolation","isolate");
+      await expect(page.locator(".topbar .brand-mark")).toHaveCSS("filter","none");
+    }
     if(path!=="/")await expect(page.getByRole("link",{name:"Back to Today",exact:true})).toHaveCount(0);
   }
+});
+
+test("long recovery details scroll below the iPhone status bar",async({page})=>{
+  test.skip(process.env.SETRA_E2E_LOCAL_ONLY!=="1","Run against a preview without Supabase credentials");
+  await page.setViewportSize({width:390,height:750});
+  await page.goto("/");
+  await page.locator(".app-shell").evaluate(shell=>{
+    document.documentElement.style.setProperty("--setra-safe-top","54px");
+    const overlay=document.createElement("div");
+    overlay.className="overlay sync-recovery-overlay";
+    overlay.innerHTML=`<section class="sync-recovery-dialog"><header><h2>Review saved changes</h2><button>×</button></header><div class="sync-recovery-body">${"<p>Recovery record</p>".repeat(60)}</div></section>`;
+    shell.append(overlay);
+  });
+  const dialog=page.locator(".sync-recovery-dialog");
+  const bounds=(await dialog.boundingBox())!;
+  expect(bounds.y).toBeGreaterThanOrEqual(66);
+  expect(bounds.y+bounds.height).toBeLessThanOrEqual(738);
+  const header=dialog.locator("header");
+  const before=(await header.boundingBox())!.y;
+  const scroll=await dialog.locator(".sync-recovery-body").evaluate(body=>{
+    body.scrollTop=100;
+    return body.scrollTop;
+  });
+  expect(scroll).toBeGreaterThan(0);
+  expect((await header.boundingBox())!.y).toBe(before);
 });
