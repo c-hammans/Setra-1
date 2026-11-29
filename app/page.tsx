@@ -7,6 +7,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import Link from "next/link";
+import { BuildStamp } from "@/components/navigation/build-stamp";
 import type {
   AppData,
   EnduranceSession,
@@ -5345,6 +5346,7 @@ export default function Home() {
         {" "}
         {tab === "today" && (
           <>
+            <BuildStamp />
             {" "}
             {configured &&
               cloudState === "error" &&

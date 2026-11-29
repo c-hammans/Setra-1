@@ -1,0 +1,7 @@
+.content-today > .home-build-stamp {
+  order: -1;
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: calc(11px * var(--text-scale-number, 1));
+  line-height: 1.4;
+}
