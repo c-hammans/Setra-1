@@ -7,14 +7,13 @@
 .athlete-goals-header {
   position: sticky;
   z-index: 20;
-  top: var(--safe-header-top, 0);
+  top: 0;
   display: grid;
   grid-template-columns: 44px 1fr auto;
   align-items: center;
   gap: 12px;
-  padding: 12px max(18px, env(safe-area-inset-left));
-  background: color-mix(in srgb, var(--surface-page) 94%, transparent);
-  backdrop-filter: blur(18px);
+  padding: calc(12px + var(--setra-safe-top)) max(18px, env(safe-area-inset-left)) 12px;
+  background: var(--surface-page);
 }
 .athlete-goals-header > a {
   display: grid;
@@ -180,7 +179,7 @@
   inset: 0;
   display: grid;
   place-items: center;
-  padding: max(18px, env(safe-area-inset-top)) 18px
+  padding: max(18px, var(--setra-safe-top)) 18px
     max(18px, env(safe-area-inset-bottom));
   background: rgba(10, 18, 32, 0.48);
 }

@@ -5,8 +5,8 @@
   color: var(--text-primary);
 }
 .athlete-progress-header {
-  height: calc(70px + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) 16px 0;
+  height: calc(70px + var(--setra-safe-top));
+  padding: var(--setra-safe-top) 16px 0;
   display: grid;
   grid-template-columns: 40px 1fr 40px;
   align-items: center;

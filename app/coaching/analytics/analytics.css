@@ -5,8 +5,8 @@
   color: var(--text-primary);
 }
 .roster-analytics-header {
-  height: calc(72px + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) 18px 0;
+  height: calc(72px + var(--setra-safe-top));
+  padding: var(--setra-safe-top) 18px 0;
   display: grid;
   grid-template-columns: 40px 1fr 40px;
   align-items: center;
