@@ -1838,6 +1838,7 @@ export default function Home() {
     const enduranceEditorDraft = loadEnduranceEditorDraft(user?.id);
     if (
       strengthEditorDraft &&
+      !strengthEditorDraft.template.coachAssignmentId &&
       (!enduranceEditorDraft ||
         strengthEditorDraft.updatedAt >= enduranceEditorDraft.updatedAt)
     )
@@ -2696,7 +2697,7 @@ export default function Home() {
     const newTemplate = params.get("newTemplate");
     if (!strengthId && !enduranceId && !newTemplate) return;
     if (strengthId) {
-      const template = data.templates.find((item) => item.id === strengthId && !item.archivedAt);
+      const template = data.templates.find((item) => item.id === strengthId && !item.archivedAt && !item.coachAssignmentId);
       if (!template) return;
       setTab("plan");
       setEditor(structuredClone(template));
@@ -2936,6 +2937,8 @@ export default function Home() {
     }
   }
   function saveEnduranceValue(value: EnduranceSession | EnduranceTemplate) {
+    if ("status" in value && value.status === "planned" &&
+      enduranceSessions.some((session) => session.id === value.id && session.coachAssignmentId)) return;
     if (!("status" in value)) {
       const key = `endurance-template:${value.id}`;
       const queued = queuePendingDiaryChange(
@@ -3044,6 +3047,7 @@ export default function Home() {
     );
   }
   function deleteEnduranceSession(session: EnduranceSession) {
+    if (session.status === "planned" && session.coachAssignmentId) return;
     const key = `endurance-session:${session.id}`;
     const queued = queuePendingDiaryChange(
       {
@@ -3073,6 +3077,7 @@ export default function Home() {
     setDeleteEnduranceId(null);
   }
   function toggleEnduranceSkipped(session: EnduranceSession) {
+    if (session.coachAssignmentId) return;
     const updated = { ...session, skipped: !session.skipped };
     const key = `endurance-session:${updated.id}`;
     const queued = queuePendingDiaryChange(
@@ -4583,6 +4588,7 @@ export default function Home() {
   function deleteTemplate() {
     if (!deleteTemplateId) return;
     const clientId = deleteTemplateId;
+    if (data.templates.some((template) => template.id === clientId && template.coachAssignmentId)) return;
     const key = `strength-template:${clientId}`;
     const queued = queuePendingDiaryChange(
       { key, kind: "delete_strength_template", payload: { clientId } },
@@ -4829,7 +4835,7 @@ export default function Home() {
     setActive({ ...active, exercises });
   }
   function saveTemplate() {
-    if (!editor || !editor.name.trim() || editor.exercises.length === 0) return;
+    if (!editor || editor.coachAssignmentId || !editor.name.trim() || editor.exercises.length === 0) return;
     const warmup = (editor.warmup || [])
       .filter((item) =>
         item.kind === "exercise"
@@ -5080,6 +5086,7 @@ export default function Home() {
     setScheduleTemplateId(null);
   }
   async function togglePlannedWorkoutSkipped(date: string, templateId: string) {
+    if (data.scheduled.some((item) => item.date === date && item.templateId === templateId && item.coachAssignmentId)) return;
     const scheduled = data.scheduled.map((item) =>
       item.date === date && item.templateId === templateId
         ? { ...item, skipped: !item.skipped }
@@ -5091,6 +5098,7 @@ export default function Home() {
   async function swapPlannedWorkout(nextTemplateId: string) {
     if (!swapPlanned) return;
     const { date, templateId } = swapPlanned;
+    if (data.scheduled.some((item) => item.date === date && item.templateId === templateId && item.coachAssignmentId)) return;
     const withoutCurrent = data.scheduled.filter(
       (item) => !(item.date === date && item.templateId === templateId),
     );
@@ -5110,6 +5118,10 @@ export default function Home() {
     setSwapPlanned(null);
   }
   function openMoveSession(target: MoveSessionTarget) {
+    const coachAssigned = target.modality === "strength"
+      ? data.scheduled.some((item) => item.date === target.date && item.templateId === target.templateId && item.coachAssignmentId)
+      : enduranceSessions.some((session) => session.id === target.sessionId && session.coachAssignmentId);
+    if (coachAssigned) return;
     setMoveSession(target);
     setMoveSessionDate(target.date);
     setMoveSessionError("");
@@ -5740,7 +5752,7 @@ export default function Home() {
                     data.scheduled.some(
                       (item) =>
                         item.date === savedDraft.date &&
-                        item.templateId === savedDraft.templateId,
+                        item.templateId === savedDraft.templateId && !item.coachAssignmentId,
                     ) && (
                       <button
                         className="resume-move-button"
@@ -5802,6 +5814,7 @@ export default function Home() {
                       item.templateId === template.id,
                   );
                   const skipped = Boolean(scheduledItem?.skipped);
+                  const coachAssigned = Boolean(scheduledItem?.coachAssignmentId || template.coachAssignmentId);
                   return (
                     <article
                       className={`hero-card planned-card ${expanded ? "expanded" : ""} ${skipped ? "planned-card-skipped" : ""}`}
@@ -5896,15 +5909,20 @@ export default function Home() {
                               : "Start workout"}{" "}
                             <span>{workoutInProgress ? "" : "→"}</span>
                           </button>
-                        ) : (
+                        ) : !coachAssigned ? (
                           <button
                             className="primary-button"
                             onClick={() => setEditor(structuredClone(template))}
                           >
                             Edit workout <span>→</span>
                           </button>
-                        ))}{" "}
-                      {expanded && (
+                        ) : null)}{" "}
+                      {coachAssigned && (
+                        <p className="coach-prescription-note">
+                          Your coach manages this plan. Log what you actually do during the workout.
+                        </p>
+                      )}
+                      {expanded && !coachAssigned && (
                         <div className="planned-session-actions">
                           <button
                             onClick={() =>
