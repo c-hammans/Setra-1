@@ -11,10 +11,7 @@ begin
   update public.profiles set individual_plan='premium' where id=coach;
   update public.billing_policy set coach_subscription_required=true;
   perform set_config('request.jwt.claim.sub',coach::text,true);
-  begin
-    perform public.enable_coach_role();
-    raise exception 'Paid seat policy was bypassed';
-  exception when raise_exception then if sqlerrm<>'An active coaching subscription is required' then raise;end if;end;
+  perform public.request_coach_access();
   if public.effective_individual_plan(coach)<>'premium' or public.effective_individual_plan(client_a)<>'free' then raise exception 'Wrong manual entitlements';end if;
   if has_function_privilege('authenticated','public.commit_billing_event(uuid,uuid,text,text,timestamptz,jsonb)','EXECUTE')
       or has_table_privilege('authenticated','public.billing_subscriptions','UPDATE')
@@ -46,6 +43,10 @@ begin
   perform public.commit_billing_event(coaching,(lease->>'token')::uuid,'evt_PaidCoach','invoice.paid',now(),
     jsonb_build_object('product','coach_starter','cadence','month','status','active','until',now()+interval '1 month','seats',2,'subscriptionId','sub_TestCoach'));
   if public.effective_individual_plan(coach)<>'adaptive' or public.coach_seat_limit(coach)<>2 then raise exception 'Subscriptions do not stack';end if;
+  if exists(select 1 from public.user_roles where user_id=coach and role='coach') then
+    raise exception 'Paid seats bypassed coach approval';
+  end if;
+  perform public.approve_coach_access(coach);
   a:=public.send_coach_client_invite(client_a);
   b:=public.send_coach_client_invite(client_b);
   begin

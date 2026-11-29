@@ -399,10 +399,6 @@ function relationshipFromRow(
 export class CoachingService {
   private client = createClient();
 
-  async enableCoachRole() {
-    const { error } = await this.client.rpc("enable_coach_role");
-    if (error) throw error;
-  }
   async list() {
     const { data, error } = await this.client.rpc(
       "list_coaching_relationships",

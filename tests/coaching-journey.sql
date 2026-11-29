@@ -6,6 +6,7 @@ declare
   athlete uuid:=gen_random_uuid();
   stranger uuid:=gen_random_uuid();
   relationship uuid;
+  friendship uuid;
   assignment uuid;
   saved_feedback uuid;
   planned_key text;
@@ -18,10 +19,32 @@ begin
     (coach,'audit-coach@example.com','{}'),(athlete,'audit-athlete@example.com','{}'),(stranger,'audit-other@example.com','{}');
   update public.profiles set week_starts_on=0,individual_plan='premium' where id=athlete;
   perform set_config('request.jwt.claim.sub',coach::text,true);
-  perform public.enable_coach_role();
+  if has_function_privilege('authenticated','public.enable_coach_role()','EXECUTE')
+     or has_function_privilege('authenticated','public.approve_coach_access(uuid)','EXECUTE')
+     or has_table_privilege('authenticated','public.coach_access_requests','UPDATE') then
+    raise exception 'An applicant can approve themselves';
+  end if;
+  perform public.request_coach_access();
+  perform public.request_coach_access();
+  if exists(select 1 from public.user_roles where user_id=coach and role='coach')
+     or (select count(*) from public.coach_access_requests where user_id=coach)<>1 then
+    raise exception 'Request granted access or created a duplicate';
+  end if;
+  perform public.approve_coach_access(coach);
   relationship:=public.send_coach_client_invite(athlete);
   perform set_config('request.jwt.claim.sub',athlete::text,true);
   perform public.respond_coach_client_invite(relationship,true);
+  if public.social_are_friends(coach,athlete) then raise exception 'Coaching created a friendship';end if;
+  friendship:=public.send_friend_request(coach);
+  perform set_config('request.jwt.claim.sub',coach::text,true);
+  perform public.respond_friend_request(friendship,true);
+  perform public.remove_friend(friendship);
+  if not exists(select 1 from public.coach_client_relationships where id=relationship and status='active') then
+    raise exception 'Removing a friend ended coaching';
+  end if;
+  friendship:=public.send_friend_request(athlete);
+  perform set_config('request.jwt.claim.sub',athlete::text,true);
+  perform public.respond_friend_request(friendship,true);
   perform set_config('request.jwt.claim.sub',coach::text,true);
   if exists(select 1 from public.list_coach_client_programs(relationship,week_start)) then
     raise exception 'A newly accepted client unexpectedly has a program';
@@ -76,6 +99,7 @@ begin
     raise exception 'Weekly note or feedback notification was not delivered to the athlete';
   end if;
   perform public.end_coach_client_relationship(relationship);
+  if not public.social_are_friends(coach,athlete) then raise exception 'Ending coaching removed a friend';end if;
   perform set_config('request.jwt.claim.sub',coach::text,true);
   if exists(select 1 from public.get_coach_weekly_review_note(relationship,week_start)) then raise exception 'Ended coach retained review access';end if;
   begin

@@ -118,6 +118,7 @@ import {
   removeLiveWorkoutExercise,
   reorderLiveWorkoutExercises,
 } from "@/lib/setra/live-workout-management";
+import { MoreMenu } from "@/components/navigation/more-menu";
 import { useDialogFocusTrap } from "@/components/ui/use-dialog-focus-trap";
 import { PreviousSetButton } from "@/components/workout/previous-set-button";
 import { AthleteCheckinCard } from "@/components/workout/athlete-checkin";
@@ -1730,6 +1731,7 @@ export default function Home() {
   >(configured ? "loading" : "local");
   const [cloudMessage, setCloudMessage] = useState("");
   const [syncIssues, setSyncIssues] = useState<PendingDiaryChange[]>([]);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [syncRecoveryOpen, setSyncRecoveryOpen] = useState(false);
   const [recoverySnapshot, setRecoverySnapshot] = useState<{
     strength: AppData;
@@ -1806,6 +1808,7 @@ export default function Home() {
       deleteEnduranceId ||
       deleteEnduranceTemplateId ||
       weeklyPreviewOpen ||
+      moreMenuOpen ||
       syncRecoveryOpen,
   );
   useDialogFocusTrap(prominentLayerOpen);
@@ -2380,7 +2383,8 @@ export default function Home() {
     if (!prominentLayerOpen) return;
     const closeTopLayer = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (syncRecoveryOpen) setSyncRecoveryOpen(false);
+      if (moreMenuOpen) setMoreMenuOpen(false);
+      else if (syncRecoveryOpen) setSyncRecoveryOpen(false);
       else if (completionReceipt) setCompletionReceipt(null);
       else if (completedEnduranceReceipt) setCompletedEnduranceReceipt(null);
       else if (finishDialogOpen) setFinishDialogOpen(false);
@@ -2412,6 +2416,7 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     prominentLayerOpen,
+    moreMenuOpen,
     syncRecoveryOpen,
     completionReceipt,
     completedEnduranceReceipt,
@@ -6903,8 +6908,11 @@ export default function Home() {
             <small>{label}</small>
           </button>
         ))}
-        <Link href="/premium"><NavIcon name="premium"/><small>Plus</small></Link>
+        <button type="button" aria-haspopup="dialog" aria-expanded={moreMenuOpen} onClick={(event) => { event.currentTarget.focus(); setMoreMenuOpen(true); }}>
+          <span className="more-nav-icon" aria-hidden="true">⋯</span><small>More</small>
+        </button>
       </nav>{" "}
+      {moreMenuOpen && <MoreMenu isCoach={access.roles.includes("coach")} signedIn={Boolean(user)} onClose={() => setMoreMenuOpen(false)} />}
       {picker && (
         <div className="overlay" onMouseDown={() => setPicker(false)}>
           <section

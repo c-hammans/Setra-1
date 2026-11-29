@@ -149,13 +149,14 @@ export default function CoachingPage() {
       setBusy(false);
     }
   }
-  async function enableCoaching() {
-    if (!service) return;
-    await action(async () => {
-      await service.enableCoachRole();
-      setCoachEnabled(true);
-    }, "Coach tools are ready.");
-  }
+  useEffect(() => {
+    if (loading) return;
+    const section = window.location.hash.slice(1);
+    if (["my-coaching", "coaching-invitations", "coach-portal"].includes(section)) {
+      document.getElementById(section)?.scrollIntoView({ block: "start" });
+    }
+  }, [loading, coachEnabled]);
+
   async function search() {
     if (!service || query.trim().length < 2) return;
     setBusy(true);
@@ -248,7 +249,7 @@ export default function CoachingPage() {
         ) : (
           <>
             {incoming.length > 0 && (
-              <section className="coaching-panel coaching-attention">
+              <section id="coaching-invitations" className="coaching-panel coaching-attention">
                 <header>
                   <span>INVITATIONS</span>
                   <h2>Choose who coaches you</h2>
@@ -288,7 +289,7 @@ export default function CoachingPage() {
                               )
                             }
                           >
-                            Accept
+                            Accept coaching invitation
                           </button>
                         </>
                       }
@@ -298,7 +299,7 @@ export default function CoachingPage() {
               </section>
             )}
 
-            <section className="coaching-panel">
+            <section id="my-coaching" className="coaching-panel">
               <header>
                 <span>MY COACHES</span>
                 <h2>
@@ -429,25 +430,13 @@ export default function CoachingPage() {
 
             {!coachEnabled ? (
               <section className="coaching-panel coaching-start">
-                <header>
-                  <span>COACH WITH SETRA</span>
-                  <h2>Enable coach tools</h2>
-                  <p>
-                    This adds the coach role without changing your Free, Premium
-                    or Adaptive plan.
-                  </p>
-                </header>
-                {billingState?.required&&billingState.seats.limit===0?<a href="#test-billing">See coaching subscription options ›</a>:<button
-                  className="coaching-primary"
-                  disabled={busy}
-                  onClick={enableCoaching}
-                >
-                  Enable coaching
-                </button>}
+                <header><h2>Coach with Setra</h2><p>Request access to the Coach Portal for the beta.</p></header>
+                <Link href="/coaching/apply">Apply to coach ›</Link>
               </section>
             ) : (
               <>
                 <Link
+                  id="coach-portal"
                   className="coach-program-library-link"
                   href="/coaching/library"
                 >

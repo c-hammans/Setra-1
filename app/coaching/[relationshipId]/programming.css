@@ -10,3 +10,5 @@
 @media(max-width:480px){.coach-availability-context>div{grid-template-columns:repeat(4,minmax(0,1fr))}.coach-availability-context article:nth-child(n+5){grid-column:auto}.coach-availability-context>header{align-items:flex-start;flex-direction:column}}
 
 .weekly-builder-list label,.weekly-builder-list input,.weekly-builder-list select{min-width:0;max-width:100%}
+.weekly-builder-list input[type="date"]{display:block;box-sizing:border-box;width:100%;min-inline-size:0;max-inline-size:100%;-webkit-appearance:none;appearance:none}
+.weekly-builder-list input[type="date"]::-webkit-date-and-time-value{min-width:0;text-align:start}
