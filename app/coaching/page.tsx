@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {useSearchParams} from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { ClientAvailabilityEditor } from "@/components/coaching/client-availability-editor";
 import { CoachingService } from "@/lib/coaching/coaching-service";
@@ -14,6 +15,7 @@ import type {
 import { coachAttentionLabel } from "@/lib/coaching/attention-rules";
 import { DiaryService } from "@/lib/data/diary-service";
 import { usePremiumAccess } from "@/lib/premium/use-premium-access";
+import {coachingView,myCoaching} from "@/lib/navigation/more-destinations";
 import {BillingPanel} from "@/components/billing/billing-panel";
 import type {BillingPublicState} from "@/lib/billing/catalogue";
 import {
@@ -66,8 +68,25 @@ function Person({
 }
 
 export default function CoachingPage() {
+  return <Suspense fallback={<main className="coaching-screen"><p>Loading coaching…</p></main>}><CoachingContent/></Suspense>;
+}
+
+function CoachingContent() {
   const { user } = useAuth();
-  const { access } = usePremiumAccess();
+  const { access,loading:accessLoading } = usePremiumAccess();
+  const view=useSearchParams().get("view");
+  const [hash,setHash]=useState("");
+  useEffect(()=>{
+    const update=()=>setHash(window.location.hash);
+    update();
+    window.addEventListener("hashchange",update);
+    return()=>window.removeEventListener("hashchange",update);
+  },[]);
+  const coachEnabled=!accessLoading&&access.roles.includes("coach");
+  const area=coachingView(view,hash,coachEnabled);
+  const showCoach=area==="coach"&&coachEnabled;
+  const showClient=area==="client";
+  const showInvitations=area==="invitations"||showClient;
   const service = useMemo(() => (user ? new CoachingService() : null), [user]);
   const [relationships, setRelationships] = useState<CoachingRelationship[]>(
     [],
@@ -80,7 +99,6 @@ export default function CoachingPage() {
     "all",
   );
   const [weeklyNotes, setWeeklyNotes] = useState<CoachWeeklyReviewNote[]>([]);
-  const [coachEnabled, setCoachEnabled] = useState(false);
   const [billingState,setBillingState]=useState<BillingPublicState|null>(null);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<CoachingProfile[]>([]);
@@ -101,8 +119,8 @@ export default function CoachingPage() {
       const [items, profile, dashboardData, notes] = await Promise.all([
         service.list(),
         new DiaryService(user.id).loadProfile(),
-        service.dashboard(localDateKey()),
-        service.clientWeeklyReviewNotes(),
+        showCoach?service.dashboard(localDateKey()):Promise.resolve({clients:[],attention:[]}),
+        showClient?service.clientWeeklyReviewNotes():Promise.resolve([]),
       ]);
       setRelationships(items);
       setDashboard(dashboardData);
@@ -119,11 +137,8 @@ export default function CoachingPage() {
     } finally {
       setLoading(false);
     }
-  }, [service, user]);
+  }, [service, user, showCoach, showClient]);
 
-  useEffect(() => {
-    setCoachEnabled(access.roles.includes("coach"));
-  }, [access.roles]);
   useEffect(() => {
     void refresh();
   }, [refresh]);
@@ -150,12 +165,12 @@ export default function CoachingPage() {
     }
   }
   useEffect(() => {
-    if (loading) return;
-    const section = window.location.hash.slice(1);
+    if (loading||accessLoading) return;
+    const section = hash.slice(1);
     if (["my-coaching", "coaching-invitations", "coach-portal"].includes(section)) {
       document.getElementById(section)?.scrollIntoView({ block: "start" });
     }
-  }, [loading, coachEnabled]);
+  }, [loading, accessLoading,hash,area]);
 
   async function search() {
     if (!service || query.trim().length < 2) return;
@@ -200,7 +215,7 @@ export default function CoachingPage() {
     (item) => item.viewerRole === "client" && item.status === "pending",
   );
   const past = relationships
-    .filter((item) => item.status === "declined" || item.status === "ended")
+    .filter((item) => item.viewerRole===area&&(item.status === "declined" || item.status === "ended"))
     .slice(0, 6);
   const attentionByClient = new Map<string, number>();
   dashboard.attention.forEach((item) =>
@@ -220,35 +235,35 @@ export default function CoachingPage() {
       data-theme={resolvedAppearance}
     >
       <header className="coaching-header">
-        <Link href="/profile" aria-label="Back to profile">
+        <Link href="/?tab=today" aria-label="Back to Today">
           ‹
         </Link>
         <div>
           <small>COACHING</small>
-          <b>Relationships</b>
+          <b>{showCoach?"Coach Portal":area==="invitations"?"Invitations":showClient?"My Coaching":"Coaching"}</b>
         </div>
         <span />
       </header>
       <div className="coaching-content">
         <section className="coaching-intro">
           <span>SETRA COACHING</span>
-          <h1>Training, with consent.</h1>
+          <h1>{showCoach?"Coach Portal":area==="invitations"?"Coaching invitations":showClient?"My Coaching":"Coach access required"}</h1>
           <p>
             Coaching is separate from your plan and Friends. Clients stay in
             control of training access.
           </p>
         </section>
-        <BillingPanel kind="coaching" seatVersion={activeClients.length*10000+outgoing.length} onState={setBillingState}/>
+        {showCoach&&<BillingPanel kind="coaching" seatVersion={activeClients.length*10000+outgoing.length} onState={setBillingState}/>}
         {message && (
           <p className="coaching-message" role="status">
             {message}
           </p>
         )}
-        {loading ? (
+        {accessLoading||(loading&&user) ? (
           <p className="coaching-empty">Loading coaching relationships...</p>
         ) : (
           <>
-            {incoming.length > 0 && (
+            {showInvitations&&incoming.length > 0 && (
               <section id="coaching-invitations" className="coaching-panel coaching-attention">
                 <header>
                   <span>INVITATIONS</span>
@@ -299,7 +314,9 @@ export default function CoachingPage() {
               </section>
             )}
 
-            <section id="my-coaching" className="coaching-panel">
+            {area==="invitations"&&incoming.length===0&&<section className="coaching-panel"><p>No pending coaching invitations.</p>{activeCoaches.length>0&&<Link href={myCoaching}>Open My Coaching ›</Link>}</section>}
+
+            {showClient&&<><section id="my-coaching" className="coaching-panel">
               <header>
                 <span>MY COACHES</span>
                 <h2>
@@ -428,12 +445,13 @@ export default function CoachingPage() {
               </section>
             )}
 
-            {!coachEnabled ? (
+            </>}
+            {area==="coach"&&!coachEnabled&&user ? (
               <section className="coaching-panel coaching-start">
                 <header><h2>Coach with Setra</h2><p>Request access to the Coach Portal for the beta.</p></header>
                 <Link href="/coaching/apply">Apply to coach ›</Link>
               </section>
-            ) : (
+            ) : showCoach&&(
               <>
                 <Link
                   id="coach-portal"
@@ -780,7 +798,7 @@ export default function CoachingPage() {
               </>
             )}
 
-            {past.length > 0 && (
+            {(showCoach||showClient)&&past.length > 0 && (
               <section className="coaching-panel coaching-past">
                 <header>
                   <span>PAST</span>

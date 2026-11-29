@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { usePremiumAccess } from "@/lib/premium/use-premium-access";
 import { createClient } from "@/lib/supabase/client";
+import {coachPortal} from "@/lib/navigation/more-destinations";
 
 export default function CoachApplicationPage() {
   const { user } = useAuth();
@@ -49,7 +50,7 @@ export default function CoachApplicationPage() {
       <section className="auth-card">
         <span className="eyebrow">SETRA COACHING</span>
         <h1>{approved ? "Your Coach Portal is ready" : "Apply to coach"}</h1>
-        {approved ? <Link href="/coaching#coach-portal">Open Coach Portal</Link> :
+        {approved ? <Link href={coachPortal}>Open Coach Portal</Link> :
           <>
             <p>Use this Setra login for your personal diary and coaching. Coaching access is reviewed during the beta.</p>
             {(loading || status === "loading") && <p role="status">Checking coaching access…</p>}
@@ -58,7 +59,7 @@ export default function CoachApplicationPage() {
             {!loading && status === "error" && <p role="status">Coaching requests are unavailable right now.</p>}
             {message && <p role="status">{message}</p>}
           </>}
-        <nav className="auth-information-links" aria-label="Setra"><Link href="/">Back to diary</Link><Link href="/coaching#my-coaching">My Coaching</Link></nav>
+        <nav className="auth-information-links" aria-label="Setra"><Link href="/?tab=today">Back to Today</Link></nav>
       </section>
     </main>
   );

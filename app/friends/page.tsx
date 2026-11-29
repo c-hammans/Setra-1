@@ -43,7 +43,7 @@ export default function FriendsPage(){
     }else return;await service.updateSharedItem(item.id,"saved");setMessage("Saved as your own independent template.");await refresh()}catch(error){setMessage(error instanceof Error?error.message:"The template could not be saved.")}}
   const theme=createSetraTheme(accent,resolved,textScale);
   return <main className="friends-screen" style={theme} data-theme={resolved}>
-    <header className="friends-header"><Link href="/profile" aria-label="Back to profile">‹</Link><div><small>TRUSTED CONNECTIONS</small><b>Friends</b></div><span/></header>
+    <header className="friends-header"><Link href="/?tab=today" aria-label="Back to Today">‹</Link><div><small>TRUSTED CONNECTIONS</small><b>Friends</b></div><span/></header>
     <div className="friends-content">
       <section className="friends-intro"><span>SETRA FRIENDS</span><h1>Train connected.</h1><p>Share only what you choose, with people you approve.</p></section>
       <nav className="friends-tabs" aria-label="Friends sections">{([['friends','Friends'],['requests',`Requests${incoming.length?` ${incoming.length}`:""}`],['find','Add Friend'],['shared',`Shared${shared.filter(item=>item.recipientStatus==="new").length?` ${shared.filter(item=>item.recipientStatus==="new").length}`:""}`]] as [Tab,string][]).map(([value,label])=><button key={value} className={tab===value?"active":""} onClick={()=>setTab(value)}>{label}</button>)}</nav>

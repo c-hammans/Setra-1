@@ -234,7 +234,7 @@ export default function AthleteGoalsPage() {
     <main className="athlete-goals-screen" style={theme} data-theme={resolved}>
       <header className="athlete-goals-header">
         <Link
-          href={relationshipId ? `/coaching/${relationshipId}` : "/coaching"}
+          href={relationshipId ? `/coaching/${relationshipId}` : "/coaching?view=client"}
           aria-label="Back to Coaching"
         >
           ‹
