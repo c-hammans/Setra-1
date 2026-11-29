@@ -55,9 +55,31 @@ test("coaching, its nested pages and Settings use the intended navigation",async
   for(const path of ["/coaching?view=client","/coaching?view=invitations","/coaching/apply","/coaching/library"]){
     await page.goto(path);
     await expect(page.getByRole("navigation",{name:"Main navigation"}).getByRole("button",{name:"More",exact:true})).toBeVisible();
+    await expect(page.getByRole("link",{name:"Back to Today",exact:true})).toHaveCount(0);
   }
   await page.goto("/coaching?view=coach");
   await expect(page.getByRole("heading",{name:"Coach access required"})).toBeVisible();
   await page.goto("/profile");
   await expect(page.locator('main a[href="/friends"],main a[href="/coaching"],main a[href="/premium"]')).toHaveCount(0);
+});
+
+test("the header stays clear of the notch fade at iPhone width",async({page})=>{
+  test.skip(process.env.SETRA_E2E_LOCAL_ONLY!=="1","Run against a preview without Supabase credentials");
+  await page.setViewportSize({width:390,height:844});
+  for(const [path,screen,header] of [
+    ["/",".app-shell",".topbar .brand"],
+    ["/friends",".friends-screen",".friends-header b"],
+    ["/premium",".premium-shell",".premium-topbar .premium-brand"],
+  ]){
+    await page.goto(path);
+    await page.locator(header).waitFor();
+    await page.evaluate(()=>document.documentElement.style.setProperty("--setra-safe-top","54px"));
+    const fade=await page.locator(screen).evaluate(el=>{
+      const style=getComputedStyle(el,"::before");
+      return {height:parseFloat(style.height),z:style.zIndex};
+    });
+    expect(fade).toEqual({height:48,z:"0"});
+    expect((await page.locator(header).boundingBox())!.y).toBeGreaterThanOrEqual(fade.height);
+    if(path!=="/")await expect(page.getByRole("link",{name:"Back to Today",exact:true})).toHaveCount(0);
+  }
 });

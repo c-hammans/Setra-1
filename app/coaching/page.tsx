@@ -234,15 +234,11 @@ function CoachingContent() {
       style={theme}
       data-theme={resolvedAppearance}
     >
-      <header className="coaching-header">
-        <Link href="/?tab=today" aria-label="Back to Today">
-          ‹
-        </Link>
+      <header className="coaching-header more-landing-header">
         <div>
           <small>COACHING</small>
           <b>{showCoach?"Coach Portal":area==="invitations"?"Invitations":showClient?"My Coaching":"Coaching"}</b>
         </div>
-        <span />
       </header>
       <div className="coaching-content">
         <section className="coaching-intro">

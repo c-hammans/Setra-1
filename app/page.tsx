@@ -165,6 +165,9 @@ import {
 } from "@/lib/setra/new-workout";
 import {
   otherPlannedStrengthCompletion,
+  projectStrengthCalendar,
+  resumableStrengthDraft,
+  strengthCompletionForDraft,
   overlayPendingEndurance,
   overlayPendingStrength,
 } from "@/lib/data/pending-reconciliation";
@@ -1646,6 +1649,7 @@ export default function Home() {
   const [deleteWorkoutId, setDeleteWorkoutId] = useState<string | null>(null);
   const [deleteTemplateId, setDeleteTemplateId] = useState<string | null>(null);
   const [editingWorkoutId, setEditingWorkoutId] = useState<string | null>(null);
+  const editingWorkoutRef = useRef<string | null>(null);
   const [exerciseHistoryId, setExerciseHistoryId] = useState<string | null>(
     null,
   );
@@ -1709,9 +1713,9 @@ export default function Home() {
   const [completionReceiptPbs, setCompletionReceiptPbs] = useState<PBResult[]>(
     [],
   );
-  const [completionReceiptSync, setCompletionReceiptSync] = useState<
-    "pending" | "synced"
-  >("pending");
+  const [syncedCompletionId,setSyncedCompletionId]=useState<string|null>(null);
+  const completionReceiptSync=completionReceipt?.id===syncedCompletionId?"synced":"pending";
+  const completionSyncEpoch=useRef(0);
   const [saveTemplatePrompt, setSaveTemplatePrompt] = useState<Workout | null>(
     null,
   );
@@ -1812,19 +1816,21 @@ export default function Home() {
   useDialogFocusTrap(prominentLayerOpen);
   useEffect(() => {
     const stored = loadLocalDiary(user?.id);
-    if (stored)
+    const pending=loadPendingDiaryChanges(user?.id);
+    const cached=stored?projectStrengthCalendar(overlayPendingStrength(stored,pending)):null;
+    if (cached)
       setData({
-        ...stored,
-        templates: stored.templates.map((template) => ({
+        ...cached,
+        templates: cached.templates.map((template) => ({
           ...template,
           color:
             template.color?.toUpperCase() === "#7B61FF"
               ? "#409ECE"
               : template.color,
         })),
-        exercises: mergeSavedExerciseCatalogue(sampleExercises, stored.exercises),
+        exercises: mergeSavedExerciseCatalogue(sampleExercises, cached.exercises),
       });
-    const localDraftWorkout = loadLocalDraftSnapshot(user?.id)?.workout || null;
+    const localDraftWorkout=resumableStrengthDraft(loadLocalDraftSnapshot(user?.id)?.workout,cached?.workouts??[],pending);
     setSavedDraft(localDraftWorkout);
     setRecoveryBackups(loadRecoveryBackups(user?.id));
     setEnduranceSessions(loadLocalEnduranceSessions(user?.id));
@@ -1852,7 +1858,8 @@ export default function Home() {
     const completedWorkoutEditorDraft = loadCompletedWorkoutEditorDraft(
       user?.id,
     );
-    if (completedWorkoutEditorDraft) {
+    if (completedWorkoutEditorDraft&&!pending.some(change=>change.kind==="save_workout"&&change.payload.status==="completed"&&
+      change.payload.workout.id===completedWorkoutEditorDraft.editingWorkoutId&&change.updatedAt>=completedWorkoutEditorDraft.updatedAt)) {
       setActive(completedWorkoutEditorDraft.workout);
       setEditingWorkoutId(completedWorkoutEditorDraft.editingWorkoutId);
     }
@@ -2009,6 +2016,7 @@ export default function Home() {
     }
   }, [editor, loaded, user?.id]);
   useEffect(() => {
+    editingWorkoutRef.current = editingWorkoutId;
     if (!loaded || !active || !editingWorkoutId) return;
     const saved = saveCompletedWorkoutEditorDraft(
       active,
@@ -2118,32 +2126,8 @@ export default function Home() {
         if (local.ok) setDraftSaveState("device");
         return;
       }
-      retryCloud(
-        () =>
-          diaryService.saveWorkout(
-            { ...active, updatedAt: local.updatedAt },
-            "in_progress",
-            queued,
-          ),
-        2,
-      )
-        .then((version) => {
-          removePendingDiaryChange(
-            queueKey,
-            queued.operationId,
-            user?.id,
-            version,
-          );
-          setDraftSaveState("saved");
-        })
-        .catch(() => {
-          setDraftSaveState(local.ok && queued.ok ? "pending" : "error");
-          setCloudMessage(
-            local.ok && queued.ok
-              ? "Saved on this device. Cloud sync will retry automatically when Setra reconnects."
-              : "The workout draft could not be saved.",
-          );
-        });
+      setDraftSaveState("pending");
+      window.dispatchEvent(new Event("setra-sync-queued"));
     }, 650);
     return () => window.clearTimeout(timer);
   }, [active, diaryService, editingWorkoutId, user?.id]);
@@ -2151,6 +2135,7 @@ export default function Home() {
     if (!profileReady || !diaryService || !user?.id) return;
     let cancelled = false;
     let replaying = false;
+    let replayRequested=false;
     const refreshIssues = () =>
       setSyncIssues(
         loadPendingDiaryChanges(user.id).filter((change) =>
@@ -2158,11 +2143,13 @@ export default function Home() {
         ),
       );
     const replay = async () => {
-      if (replaying) return;
+      if (replaying) {replayRequested=true;return}
       replaying = true;
       try {
-        for (const change of loadPendingDiaryChanges(user.id)) {
+        for (const planned of loadPendingDiaryChanges(user.id)) {
           if (cancelled) return;
+          const change=loadPendingDiaryChanges(user.id).find(item=>item.operationId===planned.operationId);
+          if(!change)continue;
           if (change.failure?.kind && change.failure.kind !== "transient")
             continue;
           if (
@@ -2234,10 +2221,15 @@ export default function Home() {
               change.kind === "save_workout" &&
               change.payload.status === "completed"
             ) {
+              completionSyncEpoch.current+=1;
               clearLocalDraftIfMatches(change.payload.workout.id, user.id);
               setSavedDraft((current) =>
                 current?.id === change.payload.workout.id ? null : current,
               );
+              setSyncedCompletionId(change.payload.workout.id);
+              window.dispatchEvent(new Event("setra-training-changed"));
+            } else if(removed.ok&&change.kind==="save_workout"&&!loadPendingDiaryChanges(user.id).some(item=>item.key===change.key)){
+              setDraftSaveState("saved");
             }
           } catch (error) {
             const normalized = normalizeWriteError(error);
@@ -2311,6 +2303,7 @@ export default function Home() {
             );
             setCloudState("error");
             setCloudMessage(userWriteErrorMessage(normalized));
+            if(change.kind==="save_workout"&&change.payload.status==="in_progress")setDraftSaveState("pending");
             if(change.kind==="save_workout"&&change.payload.status==="completed"&&normalized.kind==="conflict")
               setVisibilityRefresh(current=>current+1);
             // A failed entity must not block unrelated queued work.
@@ -2326,6 +2319,7 @@ export default function Home() {
         } else if (remaining.some((change) => change.failure)) {
           setCloudState("error");
         }
+        if(replayRequested&&!cancelled){replayRequested=false;void replay()}
       }
     };
     refreshIssues();
@@ -2340,11 +2334,13 @@ export default function Home() {
         void replay();
     };
     window.addEventListener("online", online);
+    window.addEventListener("setra-sync-queued",online);
     window.addEventListener("storage", storage);
     return () => {
       cancelled = true;
       window.clearInterval(retryTimer);
       window.removeEventListener("online", online);
+      window.removeEventListener("setra-sync-queued",online);
       window.removeEventListener("storage", storage);
     };
   }, [profileReady, diaryService, trainingService, user?.id]);
@@ -2442,6 +2438,7 @@ export default function Home() {
   useEffect(() => {
     if (!loaded || !diaryService) return;
     let cancelled = false;
+    const startedBeforeCompletion=completionSyncEpoch.current;
     setCloudState("loading");
     retryCloud(() =>
       Promise.all([
@@ -2453,6 +2450,12 @@ export default function Home() {
     )
       .then(([cloud, draft, profile, writeVersions]) => {
         if (cancelled) return;
+        if(startedBeforeCompletion!==completionSyncEpoch.current){
+          // The fetch can have started while the completion was still a cloud
+          // draft. By now its queue entry may be gone, so fetch a fresh snapshot.
+          setVisibilityRefresh(current=>current+1);
+          return;
+        }
         saveLocalWriteVersions(writeVersions, user?.id);
         let pendingChanges = loadPendingDiaryChanges(user?.id);
         let localDraft = loadLocalDraftSnapshot(user?.id);
@@ -2502,44 +2505,9 @@ export default function Home() {
         }
         pendingChanges = loadPendingDiaryChanges(user?.id);
         const cloudCompletions = cloud.workouts;
-        cloud = overlayPendingStrength(cloud,pendingChanges);
-        const reconciledSchedule = cloud.scheduled.filter(
-          (item) =>
-            !cloud.workouts.some(
-              (workout) =>
-                workout.date === item.date &&
-                workout.templateId === item.templateId,
-            ),
-        );
-        if (reconciledSchedule.length !== cloud.scheduled.length) {
-          cloud.scheduled = reconciledSchedule;
-          const key = "schedule:current";
-          const queued = queuePendingDiaryChange(
-            {
-              key,
-              kind: "replace_schedule",
-              payload: { items: reconciledSchedule },
-            },
-            user?.id,
-          );
-          if (queued.ok)
-            void diaryService
-              .replaceSchedule(reconciledSchedule, queued)
-              .then((version) =>
-                removePendingDiaryChange(
-                  key,
-                  queued.operationId,
-                  user?.id,
-                  version,
-                ),
-              );
-          else {
-            setCloudState("error");
-            setCloudMessage(
-              "The completed workout is safe, but its planned calendar occurrence could not be queued for removal.",
-            );
-          }
-        }
+        // Completion already updates the linked occurrence in the same RPC.
+        // A read must not create a second, whole-calendar write from a stale snapshot.
+        cloud=projectStrengthCalendar(overlayPendingStrength(cloud,pendingChanges));
         const hasCloudData =
           cloud.templates.length > 0 ||
           cloud.workouts.length > 0 ||
@@ -2552,29 +2520,14 @@ export default function Home() {
               cloud.exercises,
             ),
           });
-        const pendingCompletionIds = new Set(
-          pendingChanges
-            .filter(
-              (change) =>
-                change.kind === "save_workout" &&
-                change.payload.status === "completed",
-            )
-            .map((change) =>
-              change.kind === "save_workout"
-                ? change.payload.workout.id
-                : "",
-            ),
-        );
-        const eligibleCloudDraft =
-          draft && !pendingCompletionIds.has(draft.id) && !otherPlannedStrengthCompletion(cloudCompletions,draft) ? draft : null;
+        const eligibleCloudDraft=resumableStrengthDraft(draft,cloudCompletions,pendingChanges);
+        const eligibleLocalDraft=resumableStrengthDraft(localDraft?.workout,cloudCompletions,pendingChanges);
         const cloudUpdated =
           eligibleCloudDraft?.updatedAt || "1970-01-01T00:00:00.000Z";
         const newestDraft =
-          localDraft &&
-          !pendingCompletionIds.has(localDraft.workout.id) &&
-          !otherPlannedStrengthCompletion(cloudCompletions,localDraft.workout) &&
+          localDraft && eligibleLocalDraft &&
           localDraft.updatedAt > cloudUpdated
-            ? localDraft.workout
+            ? eligibleLocalDraft
             : eligibleCloudDraft;
         if (newestDraft) {
           // A live draft is its own snapshot. A missing exercise may have been
@@ -2583,7 +2536,10 @@ export default function Home() {
           saveLocalDraft(newestDraft, user?.id);
           analytics.track("draft_recovered", { outcome: "recovered" });
         } else {
-          setSavedDraft(current=>current&&otherPlannedStrengthCompletion(cloudCompletions,current)?null:current);
+          setSavedDraft(current=>resumableStrengthDraft(current,cloudCompletions,pendingChanges));
+        }
+        if (!editingWorkoutRef.current) {
+          setActive(current=>resumableStrengthDraft(current,cloudCompletions,pendingChanges));
         }
         const cachedColour = loadLocalAppColour(user?.id);
         if (cachedColour) {
@@ -2804,10 +2760,10 @@ export default function Home() {
           setRecoverySnapshot({
             strength: {
               ...strength,
-              workouts: draft
+              workouts: draft&&!strength.workouts.some(item=>item.id===draft.id)
                 ? [
+                    ...strength.workouts,
                     draft,
-                    ...strength.workouts.filter((item) => item.id !== draft.id),
                   ]
                 : strength.workouts,
             },
@@ -3173,9 +3129,9 @@ export default function Home() {
     if (change.kind === "save_workout" || change.kind === "delete_workout") {
       const workouts=recoverySnapshot.strength.workouts;
       if(change.kind==="save_workout"){
-        const {workout,status}=change.payload;
+        const {workout}=change.payload;
         const exact=workouts.find(item=>item.id===workout.id);
-        if(status==="completed"&&!exact?.completedAt){
+        if(!exact?.completedAt){
           const winner=otherPlannedStrengthCompletion(workouts.filter(item=>item.completedAt),workout);
           if(winner)return winner;
         }
@@ -3229,17 +3185,21 @@ export default function Home() {
       return;
     recoveryActionLockRef.current.add(change.operationId);
     try {
-      const versions = await diaryService.loadWriteVersions();
-      const cloud = serverRecord(change);
-      const completeWorkout =
-        change.kind === "save_workout" &&
-        change.payload.status === "in_progress" &&
-        Boolean((cloud as Workout | null)?.completedAt);
+      const [versions,latest]=await Promise.all([
+        diaryService.loadWriteVersions(),
+        change.kind==="save_workout"?diaryService.load():Promise.resolve(null),
+      ]);
+      if(change.kind==="save_workout"&&latest){
+        const completed=strengthCompletionForDraft(latest.workouts,change.payload.workout);
+        if(completed&&(change.payload.status==="in_progress"||completed.id!==change.payload.workout.id)){
+          setCloudMessage("This workout is already completed. Keep the cloud completion or save the device copy separately.");
+          return;
+        }
+      }
       const rebased = rebasePendingDiaryChange(
         change.operationId,
         versions[change.key] || 0,
         user?.id,
-        completeWorkout,
       );
       if (!rebased.ok) {
         setCloudMessage(
@@ -4292,18 +4252,9 @@ export default function Home() {
       },
       user?.id,
     );
-    if (queued.ok)
-      runCloud((service) =>
-        service.saveWorkout(
-          { ...active, updatedAt: local.updatedAt },
-          "in_progress",
-          queued,
-        ),
-      )?.then((version) => {
-        if (version != null)
-          removePendingDiaryChange(key, queued.operationId, user?.id, version);
-        setDraftSaveState(version != null ? "saved" : "pending");
-      });
+    if (queued.ok) {
+      if(diaryService){setDraftSaveState("pending");window.dispatchEvent(new Event("setra-sync-queued"))}
+    }
     else {
       setCloudState("error");
       setCloudMessage(
@@ -4433,7 +4384,7 @@ export default function Home() {
           modality: "strength",
           source: active.templateId ? "template" : "manual",
         });
-      setCompletionReceiptSync("pending");
+      setSyncedCompletionId(null);
       setCompletionReceipt(completed);
       setCompletionReceiptPbs(showPbPopup ? records : []);
       setNewTemplateName("");
@@ -4446,33 +4397,16 @@ export default function Home() {
         ? current.workouts.map((workout) =>
             workout.id === editingWorkoutId ? completed : workout,
           )
-        : [completed, ...current.workouts],
+        : [completed, ...current.workouts.filter(workout=>workout.id!==completed.id)],
       scheduled: nextScheduled,
     }));
-    runCloud((service) =>
-      service.saveWorkout(completed, "completed", queuedWorkout),
-    )?.then((version) => {
-      if (version != null) {
-        const removed = removePendingDiaryChange(
-          workoutKey,
-          queuedWorkout.operationId,
-          user?.id,
-          version,
-        );
-        if (removed.ok) {
-          clearLocalDraftIfMatches(completed.id, user?.id);
-          clearCompletedWorkoutEditorDraft(user?.id);
-          setSavedDraft((current) =>
-            current?.id === completed.id ? null : current,
-          );
-          setCompletionReceiptSync("synced");
-          void persistSchedule(nextScheduled).then((scheduleSaved) => {
-            if (scheduleSaved)
-              window.dispatchEvent(new Event("setra-training-changed"));
-          });
-        }
-      }
-    });
+    // The completed snapshot is durable in the queue; the live/editor copy
+    // must not reopen if the user reloads before the cloud acknowledges it.
+    completionSyncEpoch.current+=1;
+    clearLocalDraftIfMatches(completed.id,user?.id);
+    if(editingWorkoutId)clearCompletedWorkoutEditorDraft(user?.id);
+    if(diaryService)setCloudState("pending");
+    window.dispatchEvent(new Event("setra-sync-queued"));
     setSavedDraft(null);
     setActive(null);
     setEditingWorkoutId(null);
@@ -8997,7 +8931,8 @@ export default function Home() {
                     )}
                     <div className="recovery-actions">
                       <button
-                        disabled={change.kind==="save_workout"&&Boolean(cloud&&"id" in cloud&&cloud.id!==change.payload.workout.id)}
+                        disabled={change.kind==="save_workout"&&Boolean(cloud&&"id" in cloud&&
+                          (cloud.id!==change.payload.workout.id||(change.payload.status==="in_progress"&&"completedAt" in cloud&&cloud.completedAt)))}
                         onClick={() => void retrySyncIssue(change)}
                       >
                         Try device copy again

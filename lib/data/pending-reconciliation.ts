@@ -8,6 +8,22 @@ export function otherPlannedStrengthCompletion(completed:Workout[],workout:Worko
   return completed.find(item=>item.id!==workout.id&&item.templateId===workout.templateId&&item.date===workout.date);
 }
 
+export function strengthCompletionForDraft(completed:Workout[],draft:Workout){
+  return completed.find(item=>item.id===draft.id)??otherPlannedStrengthCompletion(completed,draft);
+}
+
+export function resumableStrengthDraft(draft:Workout|null|undefined,completed:Workout[],changes:PendingDiaryChange[]){
+  if(!draft||strengthCompletionForDraft(completed,draft))return null;
+  if(changes.some(change=>change.kind==="save_workout"&&change.payload.status==="completed"&&
+    strengthCompletionForDraft([change.payload.workout],draft)))return null;
+  return draft;
+}
+
+export function projectStrengthCalendar(data:AppData):AppData{
+  const completed=new Set(data.workouts.flatMap(workout=>workout.templateId?[`${workout.date}:${workout.templateId}`]:[]));
+  return {...data,scheduled:data.scheduled.filter(item=>!completed.has(`${item.date}:${item.templateId}`))};
+}
+
 export function overlayPendingStrength(cloud:AppData,changes:PendingDiaryChange[]):AppData{
   const next:AppData={...cloud,templates:[...cloud.templates],workouts:[...cloud.workouts],scheduled:[...cloud.scheduled]};
   for(const change of ordered(changes)){
@@ -16,7 +32,8 @@ export function overlayPendingStrength(cloud:AppData,changes:PendingDiaryChange[
     else if(change.kind==="delete_strength_template")next.templates=next.templates.filter(item=>item.id!==change.payload.clientId);
     else if(change.kind==="save_workout"&&change.payload.status==="completed"){
       const workout=change.payload.workout;
-      if(cloud.workouts.some(item=>item.id===workout.id)||!otherPlannedStrengthCompletion(cloud.workouts,workout))
+      const same=cloud.workouts.some(item=>item.id===workout.id);
+      if((same&&change.failure?.kind!=="conflict")||(!same&&!otherPlannedStrengthCompletion(cloud.workouts,workout)))
         next.workouts=[workout,...next.workouts.filter(item=>item.id!==workout.id)];
     }
     else if(change.kind==="delete_workout")next.workouts=next.workouts.filter(item=>item.id!==change.payload.clientId);

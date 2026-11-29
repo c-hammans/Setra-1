@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {acknowledgeRevision,compactPendingChanges,hasNewerRevision,mergeUniqueOperations,nextRevision,normalizePendingChanges,selectDurablePendingLeaves,type PendingChangeBase} from "./pending-queue.ts";
+import {acknowledgeRevision,compactPendingChanges,hasNewerRevision,mergeUniqueOperations,newRecoveryOperation,nextRevision,normalizePendingChanges,rebaseAcknowledgedDescendants,selectDurablePendingLeaves,type PendingChangeBase} from "./pending-queue.ts";
 
 test("acknowledging an old operation keeps the newer edit for the same entity",()=>{
   const first:PendingChangeBase={key:"workout:a",operationId:"op-a",revision:100,updatedAt:"2026-09-19T00:00:00.000Z"};
@@ -49,4 +49,25 @@ test("rolling migration keeps unrelated legacy operations without duplicating mi
   const two={operationId:"legacy-two",key:"workout:two"};
   const current={operationId:"current-three",key:"workout:three"};
   assert.deepEqual(mergeUniqueOperations([one,two],[two,current]),[two,current,one]);
+});
+
+test("an in-flight draft acknowledgement rebases a queued completion without resurrecting intermediate autosaves",()=>{
+  const draft={key:"workout:a",kind:"save_workout",operationId:"draft",revision:1,expectedVersion:4,updatedAt:"2026-09-19T00:00:00Z",protocolVersion:2,payload:{status:"in_progress"}};
+  const intermediate={...draft,operationId:"autosave",revision:2,supersedesOperationId:"draft"};
+  const done={...draft,operationId:"done",revision:3,supersedesOperationId:"autosave",payload:{status:"completed"}};
+  const pending=rebaseAcknowledgedDescendants([draft,intermediate,done],draft.key,new Set(["draft"]),5);
+  const leaves=selectDurablePendingLeaves(pending);
+  assert.equal(leaves.length,1);
+  assert.deepEqual(leaves.map(item=>[item.operationId,item.payload.status,item.expectedVersion]),[["done","completed",5]]);
+});
+
+test("explicit sync recovery creates a fresh write identity and retains the actual completion payload",()=>{
+  const prior={key:"workout:a",kind:"save_workout",operationId:"old",revision:1,expectedVersion:4,updatedAt:"2026-09-19T00:00:00Z",
+    protocolVersion:2,failure:{kind:"conflict"},payload:{status:"completed",workout:{id:"a",sets:[{done:true,weight:70}]}}};
+  const override=newRecoveryOperation(prior,[prior],"override",9,1000);
+  assert.equal(override.operationId,"override");
+  assert.equal(override.expectedVersion,9);
+  assert.equal(override.failure,undefined);
+  assert.deepEqual(override.payload,prior.payload);
+  assert.deepEqual(selectDurablePendingLeaves([prior,override]).map(item=>item.operationId),["override"]);
 });
