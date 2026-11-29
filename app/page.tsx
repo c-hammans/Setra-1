@@ -69,6 +69,7 @@ import {
 } from "@/lib/data/local-diary";
 import { recoveryComparison } from "@/lib/data/recovery-comparison";
 import {
+  canRetryStrengthFinish,
   completedCloudContainsDraft,
   completedCloudSupersedesDraft,
   recoveryCopyClientId,
@@ -2136,6 +2137,26 @@ export default function Home() {
     let cancelled = false;
     let replaying = false;
     let replayRequested=false;
+    const checkedFinishes=new Set<string>();
+    const recoverFinish=async(change:PendingDiaryChange)=>{
+      if(change.kind!=="save_workout"||change.payload.status!=="completed"||
+        change.autoRebased||checkedFinishes.has(change.operationId))return false;
+      try{
+        // Read the version first. The retry must not claim a version newer
+        // than the draft that was checked.
+        const versions=await diaryService.loadWriteVersions();
+        const draft=await diaryService.loadDraft(change.payload.workout.id);
+        if(cancelled)return false;
+        checkedFinishes.add(change.operationId);
+        if(!canRetryStrengthFinish(change,draft,versions[change.key]))return false;
+        if(!rebasePendingDiaryChange(change.operationId,versions[change.key],user.id,true).ok)return false;
+        replayRequested=true;
+        return true;
+      }catch{
+        // Keep the exact finished copy in recovery if verification fails.
+        return false;
+      }
+    };
     const refreshIssues = () =>
       setSyncIssues(
         loadPendingDiaryChanges(user.id).filter((change) =>
@@ -2150,8 +2171,10 @@ export default function Home() {
           if (cancelled) return;
           const change=loadPendingDiaryChanges(user.id).find(item=>item.operationId===planned.operationId);
           if(!change)continue;
-          if (change.failure?.kind && change.failure.kind !== "transient")
+          if (change.failure?.kind && change.failure.kind !== "transient") {
+            if(change.failure.kind==="conflict")await recoverFinish(change);
             continue;
+          }
           if (
             change.failure?.nextRetryAt &&
             Date.parse(change.failure.nextRetryAt) > Date.now()
@@ -2233,6 +2256,7 @@ export default function Home() {
             }
           } catch (error) {
             const normalized = normalizeWriteError(error);
+            if(normalized.kind==="conflict"&&await recoverFinish(change))continue;
             if (normalized.kind === "stale" && change.protocolVersion !== 2) {
               removePendingDiaryChange(change.key, change.operationId, user.id);
               continue;
@@ -4068,7 +4092,7 @@ export default function Home() {
             : "No training planned for this day.";
     }
     if (active || savedDraft)
-      return "Workout in progress – your latest changes are saved.";
+      return "You have a workout in progress.";
     const plannedToday = weeklyPreviewItems.filter(
       (item) => item.date === today && item.status === "planned",
     ).length;
@@ -8903,8 +8927,13 @@ export default function Home() {
                     : [];
                 return (
                   <article key={change.operationId}>
-                    <b>{pendingLabel(change)}</b>
+                    <b>{pendingLabel(change)}{change.kind==="save_workout"&&` · ${formatDate(change.payload.workout.date)}`}</b>
                     <small>{change.failure?.message}</small>
+                    {change.kind==="save_workout"&&(
+                      <small>{change.payload.status==="completed"
+                        ?"Your finished workout is saved on this device. Its cloud save needs attention."
+                        :"This copy is a draft. Retrying sync will save the draft, not finish the workout."}</small>
+                    )}
                     {recoveryLoadState === "ready" && (
                       <div
                         className="recovery-comparison"
@@ -8935,7 +8964,7 @@ export default function Home() {
                           (cloud.id!==change.payload.workout.id||(change.payload.status==="in_progress"&&"completedAt" in cloud&&cloud.completedAt)))}
                         onClick={() => void retrySyncIssue(change)}
                       >
-                        Try device copy again
+                        {change.kind==="save_workout"&&change.payload.status==="completed"?"Retry finished workout":"Try device copy again"}
                       </button>
                       <button
                         onClick={() => setDiscardRecoveryId(change.operationId)}
