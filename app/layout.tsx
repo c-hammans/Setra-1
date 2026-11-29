@@ -5,6 +5,7 @@ import { AuthGate } from "@/components/auth/auth-gate";
 import {AwardsUsageTracker} from "@/components/awards/usage-tracker";
 import {OnboardingGate} from "@/components/onboarding/onboarding-gate";
 import {NavigationResume} from "@/components/navigation/navigation-resume";
+import {MoreSectionLayout} from "@/components/navigation/more-section-layout";
 import {PushServiceWorker} from "@/components/notifications/push-service-worker";
 
 export const metadata: Metadata = {
@@ -41,7 +42,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <AuthProvider><AuthGate><OnboardingGate><NavigationResume/><PushServiceWorker/><AwardsUsageTracker/>{children}</OnboardingGate></AuthGate></AuthProvider>
+        <AuthProvider><AuthGate><OnboardingGate><NavigationResume/><PushServiceWorker/><AwardsUsageTracker/><MoreSectionLayout>{children}</MoreSectionLayout></OnboardingGate></AuthGate></AuthProvider>
       </body>
     </html>
   );

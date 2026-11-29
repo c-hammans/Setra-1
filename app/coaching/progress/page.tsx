@@ -220,7 +220,7 @@ export default function CoachedAthleteProgressPage() {
       data-theme={resolved}
     >
       <header className="athlete-progress-header">
-        <Link href="/coaching" aria-label="Back to Coaching">
+        <Link href="/coaching?view=client" aria-label="Back to My Coaching">
           ‹
         </Link>
         <div>

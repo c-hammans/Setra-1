@@ -6,6 +6,8 @@ import {PlanAdjustments,ProposePlanChange} from "@/components/adaptive/plan-adju
 import {IntegrationsPage} from "@/components/integrations/activity-integration";
 import {PlusFeatureHub} from "@/components/premium/plus-feature-hub";
 import {ShareStudio} from "@/components/share/share-studio";
+import {MainNavigation} from "@/components/navigation/main-navigation";
+import type {MoreRelationship} from "@/lib/navigation/more-destinations";
 import type {ShareCardData} from "@/lib/share/share-types";
 import type {IndividualPlan} from "@/lib/premium/access";
 import "../plan-adjustments.css";
@@ -21,6 +23,13 @@ function Harness(){
   const access={plan,roles:["athlete" as const]};
   const [refreshes,setRefreshes]=useState(0);
   const [shareOpen,setShareOpen]=useState(false);
+  if(params.has("moreNav")){
+    const role=params.get("role");
+    const relationships:MoreRelationship[]=role==="pending"?[{viewerRole:"client",status:"pending"}]:
+      role==="dual"||role==="client"?[{viewerRole:"client",status:"active"}]:[];
+    return <main><h1>More navigation fixture</h1><MainNavigation showPbs accountId="fixture-user"
+      approvedCoach={role==="coach"||role==="dual"} loadRelationships={()=>Promise.resolve(relationships)}/></main>;
+  }
   if(params.has("shareStudio"))return <main><button onClick={()=>setShareOpen(true)}>Open share card</button>{shareOpen&&<ShareStudio items={[shareWorkout,sharePb]} accent="#409ECE" onClose={()=>setShareOpen(false)}/>}</main>;
   if(params.has("plusHub"))return <main><PlusFeatureHub access={access}/></main>;
   if(params.has("activityImport"))return <IntegrationsPage/>;

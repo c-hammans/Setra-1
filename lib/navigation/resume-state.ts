@@ -29,10 +29,10 @@ export function isRecentNavigationResume(
 export function resumableLocation(value: string) {
   return (
     value === "/" ||
-    /^\/(?:profile|premium|awards|friends|import|integrations|support|legal|notifications|coaching(?:\/(?:analytics|goals|groups|library|programs|progress|[0-9a-f-]{36}))?)(?:[?#].*)?$/i.test(
+    /^\/(?:profile|premium|awards|friends|import|integrations|support|legal|notifications|coaching(?:\/(?:analytics|apply|goals|groups|library|programs|progress|[0-9a-f-]{36}))?)(?:[?#].*)?$/i.test(
       value,
     ) ||
-    /^\/\?tab=(?:plan|history|pbs)(?:[&#].*)?$/.test(value)
+    /^\/\?tab=(?:today|plan|history|pbs)(?:[&#].*)?$/.test(value)
   );
 }
 

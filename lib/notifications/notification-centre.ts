@@ -1,4 +1,6 @@
 import type { NotificationCategory, SetraNotification } from "./types.ts";
+import {coachingNotificationDestination} from "../navigation/more-destinations.ts";
+import {safeInternalRedirect} from "../security/safe-redirect.ts";
 
 export const notificationCategoryLabel: Record<NotificationCategory, string> = {
   training: "Training",
@@ -18,7 +20,7 @@ export const unreadNotifications = (items: SetraNotification[]) =>
   items.filter((item) => !item.readAt).length;
 
 export const notificationTarget = (item: SetraNotification) =>
-  item.targetPath && item.targetPath.startsWith("/") ? item.targetPath : null;
+  safeInternalRedirect(coachingNotificationDestination(item.type,item.targetPath),"")||null;
 
 export const notificationTime = (value: string, now = new Date()) => {
   const date = new Date(value);

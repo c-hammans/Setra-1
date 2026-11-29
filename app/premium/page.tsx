@@ -3,11 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
-import { NavIcon } from "@/components/navigation/nav-icon";
 import { PremiumBadge } from "@/components/premium";
 import {PlusFeatureHub} from "@/components/premium/plus-feature-hub";
 import { loadLocalAppearance, loadLocalAppColour, loadLocalTextScale } from "@/lib/data/local-diary";
-import {DiaryService} from "@/lib/data/diary-service";
 import { FEATURE_CATALOGUE, PLAN_CATALOGUE, PLAN_ORDER } from "@/lib/premium/access";
 import {BillingPanel} from "@/components/billing/billing-panel";
 import { usePremiumAccess } from "@/lib/premium/use-premium-access";
@@ -17,7 +15,6 @@ import "./premium.css";
 export default function PremiumPage() {
   const { user } = useAuth();
   const { access, service, loading } = usePremiumAccess();
-  const [showStrength,setShowStrength]=useState(true);
   const [appColour, setAppColour] = useState("#409ECE");
   const [appearanceMode, setAppearanceMode] = useState<AppearanceMode>("system");
   const [textScale, setTextScale] = useState<TextScale>(1);
@@ -36,12 +33,6 @@ export default function PremiumPage() {
     if (scale) setTextScale(scale);
   }, [user?.id]);
   useEffect(() => { if (user?.email) setEmail(user.email); }, [user?.email]);
-  useEffect(()=>{
-    if(!user?.id)return;
-    let live=true;
-    void new DiaryService(user.id).loadProfile().then(profile=>{if(live)setShowStrength(profile.trainingPreference!=="endurance")}).catch(()=>{});
-    return ()=>{live=false};
-  },[user?.id]);
   useEffect(() => {
     if (!service) return;
     service.hasJoinedWaitlist().then(setJoined).catch(() => setJoined(false));
@@ -64,7 +55,7 @@ export default function PremiumPage() {
 
   return <main className="premium-shell" data-theme={resolvedAppearance} style={createSetraTheme(appColour, resolvedAppearance, textScale)}>
     <header className="premium-topbar">
-      <Link className="premium-brand" href="/"><span className="premium-brand-mark" /><b>setra</b></Link>
+      <Link className="premium-brand" href="/?tab=today" aria-label="Back to Today"><span className="premium-brand-mark" /><b>setra</b></Link>
     </header>
     <PlusFeatureHub access={access} loading={loading}/>
 
@@ -123,12 +114,5 @@ export default function PremiumPage() {
       </>}
     </section>
 
-    <nav className="premium-bottom-nav" aria-label="Main navigation" style={{gridTemplateColumns:`repeat(${showStrength?5:4},minmax(0,1fr))`}}>
-      <Link href="/"><NavIcon name="today" /><small>Today</small></Link>
-      <Link href="/?tab=plan"><NavIcon name="plan" /><small>Plan</small></Link>
-      <Link href="/?tab=history"><NavIcon name="history" /><small>History</small></Link>
-      {showStrength&&<Link href="/?tab=pbs"><NavIcon name="pbs" /><small>PBs</small></Link>}
-      <Link className="selected" href="/premium" aria-current="page"><NavIcon name="premium" /><small>Plus</small></Link>
-    </nav>
   </main>;
 }

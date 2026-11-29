@@ -1,0 +1,39 @@
+.setra-main-navigation.bottom-nav[data-more-open="true"] {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  background: var(--surface-card);
+}
+.setra-more-panel {
+  position: absolute;
+  inset-inline: -1px;
+  bottom: 100%;
+  display: grid;
+  gap: 3px;
+  max-height: min(430px, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 100px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+  border: 1px solid var(--border-subtle);
+  border-bottom: 0;
+  border-radius: 19px 19px 0 0;
+  background: var(--surface-card);
+  box-shadow: 0 -9px 26px rgb(15 23 42 / 10%);
+}
+.setra-main-navigation .setra-more-panel a,
+.app-shell .setra-main-navigation .setra-more-panel a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: calc(14px * var(--text-scale-number, 1));
+  font-weight: 750;
+  color: var(--text-primary);
+  text-align: start;
+  text-decoration: none;
+}
+.setra-more-panel a:is(:hover,:focus-visible) { background: var(--surface-tint); }
+.setra-more-panel a span { color: var(--accent-ink); }
+.more-section-layout { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }

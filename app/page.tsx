@@ -80,7 +80,7 @@ import {
   type AppearanceMode,
   type TextScale,
 } from "@/lib/setra/appearance";
-import { NavIcon, type NavIconName } from "@/components/navigation/nav-icon";
+import { NavIcon } from "@/components/navigation/nav-icon";
 import {
   expandedExerciseCatalogue,
   mergeExerciseCatalogues,
@@ -118,7 +118,7 @@ import {
   removeLiveWorkoutExercise,
   reorderLiveWorkoutExercises,
 } from "@/lib/setra/live-workout-management";
-import { MoreMenu } from "@/components/navigation/more-menu";
+import { MainNavigation } from "@/components/navigation/main-navigation";
 import { useDialogFocusTrap } from "@/components/ui/use-dialog-focus-trap";
 import { PreviousSetButton } from "@/components/workout/previous-set-button";
 import { AthleteCheckinCard } from "@/components/workout/athlete-checkin";
@@ -1731,7 +1731,6 @@ export default function Home() {
   >(configured ? "loading" : "local");
   const [cloudMessage, setCloudMessage] = useState("");
   const [syncIssues, setSyncIssues] = useState<PendingDiaryChange[]>([]);
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [syncRecoveryOpen, setSyncRecoveryOpen] = useState(false);
   const [recoverySnapshot, setRecoverySnapshot] = useState<{
     strength: AppData;
@@ -1808,7 +1807,6 @@ export default function Home() {
       deleteEnduranceId ||
       deleteEnduranceTemplateId ||
       weeklyPreviewOpen ||
-      moreMenuOpen ||
       syncRecoveryOpen,
   );
   useDialogFocusTrap(prominentLayerOpen);
@@ -1901,6 +1899,7 @@ export default function Home() {
       setTab("history");
       setHistoryMode("progress");
     } else if (
+      requestedTab === "today" ||
       requestedTab === "plan" ||
       requestedTab === "history" ||
       requestedTab === "pbs"
@@ -2383,8 +2382,7 @@ export default function Home() {
     if (!prominentLayerOpen) return;
     const closeTopLayer = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (moreMenuOpen) setMoreMenuOpen(false);
-      else if (syncRecoveryOpen) setSyncRecoveryOpen(false);
+      if (syncRecoveryOpen) setSyncRecoveryOpen(false);
       else if (completionReceipt) setCompletionReceipt(null);
       else if (completedEnduranceReceipt) setCompletedEnduranceReceipt(null);
       else if (finishDialogOpen) setFinishDialogOpen(false);
@@ -2416,7 +2414,6 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     prominentLayerOpen,
-    moreMenuOpen,
     syncRecoveryOpen,
     completionReceipt,
     completedEnduranceReceipt,
@@ -6885,34 +6882,8 @@ export default function Home() {
           </>
         )}{" "}
       </section>{" "}
-      <nav
-        className="bottom-nav"
-        aria-label="Main navigation"
-        style={{ gridTemplateColumns: `repeat(${showStrength ? 5 : 4},minmax(0,1fr))` }}
-      >
-        {(
-          [
-            ["today", "Today"],
-            ["plan", "Plan"],
-            ["history", "History"],
-            ...(showStrength ? ([["pbs", "PBs"]] as [Tab, string][]) : []),
-          ] as [Tab, string][]
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            className={tab === id ? "selected" : ""}
-            aria-current={tab===id?"page":undefined}
-            onClick={() => navigateTab(id)}
-          >
-            <NavIcon name={id as NavIconName} />
-            <small>{label}</small>
-          </button>
-        ))}
-        <button type="button" aria-haspopup="dialog" aria-expanded={moreMenuOpen} onClick={(event) => { event.currentTarget.focus(); setMoreMenuOpen(true); }}>
-          <span className="more-nav-icon" aria-hidden="true">⋯</span><small>More</small>
-        </button>
-      </nav>{" "}
-      {moreMenuOpen && <MoreMenu isCoach={access.roles.includes("coach")} signedIn={Boolean(user)} onClose={() => setMoreMenuOpen(false)} />}
+      <MainNavigation activeTab={tab==="library"?undefined:tab} onTab={navigateTab} showPbs={showStrength}
+        approvedCoach={!accessLoading&&access.roles.includes("coach")} accountId={accessLoading?undefined:user?.id}/>
       {picker && (
         <div className="overlay" onMouseDown={() => setPicker(false)}>
           <section
