@@ -200,6 +200,7 @@ import "./adaptive-weekly-review.css";
 import "./ask-setra.css";
 import "./proactive-recommendations.css";
 import "./plan-adjustments.css";
+import "./plus-progress.css";
 import "./athlete-checkin.css";
 import "./integrations/integrations.css";
 type Tab = "today" | "plan" | "history" | "pbs" | "library";
