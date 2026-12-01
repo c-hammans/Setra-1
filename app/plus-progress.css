@@ -1,0 +1,55 @@
+/* Progress cards may contain many chart buckets or long workout/AI text.
+   Neither should determine the width of the surrounding page. */
+:is(.plus-progress-target, .advanced-analytics, .adaptive-review, .adaptive-recommendations, .ask-setra, .plan-adjustments) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+:is(.advanced-analytics, .adaptive-review, .adaptive-recommendations, .ask-setra, .ask-setra-turns, .ask-setra-answer) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:is(.analytics-panel, .analytics-chart, .analytics-ranked, .rep-ranges, .adaptive-review-sections > article, .adaptive-confidence > *, .adaptive-recommendation-copy, .ask-setra-turns > article) {
+  min-width: 0;
+}
+
+.analytics-chart-bars {
+  /* Scroll wide data inside the chart, not the page. */
+  width: 100%;
+  max-width: 100%;
+  overscroll-behavior-inline: contain;
+}
+
+.analytics-chart-bars > div {
+  min-width: max-content;
+  flex: 1 0 42px;
+  padding-inline: 2px;
+}
+
+.analytics-ranges button { min-width: 0; min-height: 44px; padding: 4px 8px; }
+.analytics-ranked button:not(:has(> i)) { grid-template-columns: minmax(0, 1fr) auto; }
+.analytics-ranked button small { grid-row: 2; }
+.hybrid-legend { flex-wrap: wrap; gap: 6px 12px; }
+.analytics-supporting-metrics > div { min-width: 0; }
+
+:is(.adaptive-review-header, .ask-setra-thread-picker) select { min-width: 0; max-width: 100%; }
+.ask-setra-thread-picker { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+/* WebKit's native selected option can otherwise contribute its full text width. */
+.ask-setra-thread-picker select { contain: inline-size; overflow: hidden; text-overflow: ellipsis; }
+.ask-setra-suggestions { flex-wrap: wrap; overflow: visible; }
+.ask-setra-suggestions button { min-width: 0; max-width: 100%; flex: 0 1 auto; white-space: normal; }
+.adaptive-recommendation-actions { min-width: 0; flex-wrap: wrap; }
+.adaptive-recommendation-actions button { min-width: 0; max-width: 100%; white-space: normal; }
+.plan-approval-dialog { overflow-wrap: anywhere; }
+.plan-approval-dialog h2 { min-width: 0; }
+
+@media (max-width: 680px) {
+  .analytics-ranges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
+  :is(.analytics-chart-grid, .analytics-two-column, .adaptive-review-sections, .adaptive-confidence, .adaptive-recommendations > article, .ask-setra-answer footer) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .adaptive-recommendation-actions button { flex: 1 1 6rem; }
+  .ask-setra-suggestions button { flex: 1 1 auto; }
+  .plan-approval-preview dl { grid-template-columns: minmax(0, 1fr); }
+}
