@@ -18,7 +18,6 @@ for(const width of [320,390,768,1280])test(`planned strength session survives ed
     localStorage.setItem("form-strength-diary",JSON.stringify(diary));
   });
   await page.goto("/");
-  if(width<=390)await page.evaluate(()=>document.documentElement.style.setProperty("--setra-safe-top","54px"));
   await page.getByRole("button",{name:"Weekly Preview",exact:true}).click();
   const preview=page.getByRole("dialog",{name:"Your week"});
   await expect(preview.getByText("Audit Strength",{exact:true})).toBeVisible();
@@ -28,6 +27,7 @@ for(const width of [320,390,768,1280])test(`planned strength session survives ed
   const exercises=live.locator(".live-exercise");
   if(width<=390){
     const header=live.locator(".workout-header");
+    await header.evaluate(()=>document.documentElement.style.setProperty("--setra-safe-top","54px"));
     await expect(header).toHaveCSS("backdrop-filter","none");
     const finishButton=header.getByRole("button",{name:"Finish",exact:true});
     expect((await finishButton.boundingBox())!.y).toBeGreaterThanOrEqual(54);
