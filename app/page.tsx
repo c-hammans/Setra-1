@@ -5326,6 +5326,14 @@ export default function Home() {
       setFeedbackBusy(false);
     }
   }
+  // The calendar and sample diary use the device's local date. Rendering
+  // them before hydration can compare two different days across timezones.
+  if (!loaded) {
+    return <main className="auth-shell"><div className="auth-loading" role="status">
+      <span className="brand-mark" aria-hidden="true">S</span>
+      <p>Opening your training diary…</p>
+    </div></main>;
+  }
   return (
     <main
       className="app-shell"

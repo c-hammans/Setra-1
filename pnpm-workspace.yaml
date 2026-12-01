@@ -2,3 +2,5 @@ allowBuilds:
   sharp: true
 onlyBuiltDependencies:
   - sharp
+overrides:
+  "postcss>source-map-js": 1.2.2

@@ -14,3 +14,15 @@ test("fails rather than looping when a backend cursor does not advance",async()=
   const rows=Array.from({length:2},()=>({id:"same"}));
   await assert.rejects(async()=>{for await(const row of paginateExportRows(async()=>rows,2)){void row}},/did not advance/);
 });
+
+test("paginates owner-filtered collections without an id column",async()=>{
+  const days=["2026-11-27","2026-11-28","2026-11-29"].map(local_date=>({user_id:"athlete",local_date}));
+  const fetched:(string|number|undefined)[]=[];
+  const seen:ExportRow[]=[];
+  for await(const row of paginateExportRows(async(after,limit)=>{
+    fetched.push(after);
+    return days.filter(day=>after===undefined||day.local_date>String(after)).slice(0,limit);
+  },2,"local_date"))seen.push(row);
+  assert.deepEqual(fetched,[undefined,"2026-11-28"]);
+  assert.deepEqual(seen,days);
+});

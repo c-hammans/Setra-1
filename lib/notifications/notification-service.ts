@@ -15,8 +15,14 @@ export class NotificationService {
   private supabase: SupabaseClient;
   constructor() { this.supabase = createClient(); }
 
-  async list(before?: string, limit = 30): Promise<SetraNotification[]> {
-    const { data, error } = await this.supabase.rpc("list_app_notifications", { p_before: before || null, p_limit: limit });
+  async list(before?: Pick<SetraNotification,"id"|"createdAt">, limit = 30): Promise<SetraNotification[]> {
+    let { data, error } = await this.supabase.rpc("list_app_notifications_page", {
+      p_before: before?.createdAt ?? null, p_before_id: before?.id ?? null, p_limit: limit,
+    });
+    // Old hosted schema remains readable while the additive migration rolls out.
+    if(error?.code==="PGRST202"||error?.code==="42883"){
+      ({data,error}=await this.supabase.rpc("list_app_notifications",{p_before:before?.createdAt??null,p_limit:limit}));
+    }
     if (error) throw error;
     return ((data || []) as Row[]).map(mapNotification);
   }

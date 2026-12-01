@@ -105,6 +105,10 @@ test("long recovery details scroll below the iPhone status bar",async({page})=>{
   test.skip(process.env.SETRA_E2E_LOCAL_ONLY!=="1","Run against a preview without Supabase credentials");
   await page.setViewportSize({width:390,height:750});
   await page.goto("/");
+  await page.getByRole("button",{name:"Weekly Preview",exact:true}).click();
+  const preview=page.getByRole("dialog",{name:"Your week"});
+  await preview.getByRole("button",{name:/Close/}).click();
+  await expect(preview).toHaveCount(0);
   await page.locator(".app-shell").evaluate(shell=>{
     document.documentElement.style.setProperty("--setra-safe-top","54px");
     const overlay=document.createElement("div");

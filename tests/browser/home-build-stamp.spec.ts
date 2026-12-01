@@ -19,3 +19,17 @@ test("Today shows the installed build timestamp, unchanged by a reload", async (
   await page.goto("/?tab=plan");
   await expect(stamp).toHaveCount(0);
 });
+
+test("Today hydrates using the device's day when it differs from the server", async ({ page }) => {
+  test.skip(process.env.SETRA_E2E_LOCAL_ONLY !== "1", "Run against a preview without Supabase credentials");
+  await page.clock.setFixedTime(new Date("2026-05-23T15:00:00Z"));
+  const hydrationErrors: string[] = [];
+  page.on("pageerror", error => {
+    if (/hydration|didn't match|Minified React error #418/i.test(error.message)) hydrationErrors.push(error.message);
+  });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: /Sunday 24 May 2026, selected/ })).toBeVisible();
+  await page.getByRole("button", { name: "Weekly Preview", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Your week" })).toBeVisible();
+  expect(hydrationErrors).toEqual([]);
+});
